@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioDessert DataHub</title>
+  <link rel="stylesheet" href="./painel.css">
+  <script src="./painel.js" defer></script>
+  <script src="./evidencias.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="container masthead">
+      <span>FACEPE / Frente C <span id="versao-dados"></span></span>
+      <a href="/docs">Documentação da API</a>
+    </div>
+    <div class="container intro">
+      <h1>BioDessert<br>DataHub</h1>
+      <p>Explore a composição, os rótulos e a cobertura dos dados de produtos lácteos cadastrados na Open Food Facts.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <form id="filtros" aria-label="Filtros do recorte">
+      <label>Relevância <select name="relevancia"><option value="">Todas</option></select></label>
+      <label>Categoria final <select name="categoria_final"><option value="">Todas</option></select></label>
+      <button type="submit">Aplicar filtros</button>
+    </form>
+    <p id="estado" role="status">Carregando dados…</p>
+    <section class="indicadores" aria-label="Indicadores do recorte">
+      <article><span>Produtos</span><strong id="total">—</strong></article>
+      <article><span>Marcas padronizadas</span><strong id="marcas">—</strong></article>
+      <article><span>Completude média</span><strong id="completude">—</strong></article>
+      <article><span>Produtos com alertas</span><strong id="alertas">—</strong></article>
+    </section>
+
+    <section class="paineis" aria-label="Gráficos">
+      <article>
+        <h2>Categorias finais</h2>
+        <div id="categorias"></div>
+      </article>
+      <article>
+        <label for="selecao-grafico">Frequência por produto</label>
+        <select id="selecao-grafico">
+          <option value="sabores">Sabores identificados</option>
+          <option value="ranking-marcas">Marcas padronizadas</option>
+          <option value="ingredientes-identificados">Ingredientes com tags</option>
+          <option value="adocantes">Adoçantes identificados</option>
+          <option value="microrganismos">Microrganismos identificados</option>
+          <option value="prebioticos">Ingredientes com potencial prebiótico</option>
+          <option value="alergenicos">Alergênicos</option>
+          <option value="qualidade">Qualidade dos registros</option>
+        </select>
+        <div id="frequencias"></div>
+      </article>
+    </section>
+
+    <section class="cartao">
+      <h2>Composição nutricional</h2>
+      <div class="tabela">
+        <table>
+          <thead><tr><th scope="col">Nutriente</th><th scope="col">Média por 100 g</th><th scope="col">Registros válidos</th><th scope="col">Ausentes</th></tr></thead>
+          <tbody id="nutricao"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <h2>Produtos do recorte</h2>
+      <div class="tabela">
+        <table>
+          <thead><tr><th scope="col">Produto</th><th scope="col">Marca</th><th scope="col">Categoria final</th><th scope="col">Proteínas (g/100 g)</th><th scope="col">Açúcares (g/100 g)</th></tr></thead>
+          <tbody id="produtos"></tbody>
+        </table>
+      </div>
+      <nav aria-label="Paginação de produtos">
+        <button id="anterior" type="button" disabled>Anterior</button>
+        <span id="pagina"></span>
+        <button id="proxima" type="button" disabled>Próxima</button>
+      </nav>
+    </section>
+    <section class="cartao" aria-labelledby="titulo-evidencias">
+      <h2 id="titulo-evidencias">Consumidores e Evidências Científicas</h2>
+      <p id="estado-evidencias" role="status">Carregando evidências…</p>
+      <div id="evidencias"></div>
+    </section>
+  </main>
+
+  <footer class="container">Dados de rótulos da Open Food Facts · ODbL. As frequências descrevem os produtos cadastrados.</footer>
+  <dialog id="detalhe">
+    <form method="dialog"><button>Fechar</button></form>
+    <h2 id="detalhe-titulo">Produto</h2>
+    <dl id="detalhe-campos"></dl>
+  </dialog>
+</body>
+</html>
