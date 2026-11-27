@@ -1,14 +1,15 @@
 from fastapi import APIRouter, HTTPException
 
-from app.services.evidencias import BANCO, SECOES, ler_evidencias
+from app.services.evidencias import EvidenciasIndisponiveis, SECOES, ler_evidencias
 
 router = APIRouter(prefix="/evidencias", tags=["Evidências científicas"])
 
 
 def consultar_evidencias():
-    if not BANCO.is_file():
-        raise HTTPException(503, "Gere a base com python -m scripts.integrar_freire_2026.")
-    return ler_evidencias()
+    try:
+        return ler_evidencias()
+    except EvidenciasIndisponiveis as erro:
+        raise HTTPException(503, "Base de evidências científicas temporariamente indisponível.") from erro
 
 
 @router.get("/estudos")

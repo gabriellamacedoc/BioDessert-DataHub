@@ -91,10 +91,4 @@ def fontes():
             "disponibilidade_dados": "Mediante solicitação aos autores (p. 11).",
             "microdados_integrados": False,
         },
-        {
-            "nome": "Consumer Behavior and Choice for New Dairy Product",
-            "tipo": "Pesquisa de consumidores",
-            "doi": "10.58116/UEK/PUBLZH",
-            "situacao": "Fonte catalogada"
-        },
     ]

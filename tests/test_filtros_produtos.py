@@ -87,6 +87,14 @@ class FiltrosProdutosTest(unittest.IsolatedAsyncioTestCase):
         ascii_minusculas = str.maketrans(
             "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"
         )
+        produtos_status = []
+        for produto in self.produtos:
+            registro = produto.copy()
+            if any(registro[f"{campo}_original"] is not None and registro[campo] is None
+                   for campo in ("calcio_100g", "sodio_100g", "acucares_adicionados_100g")):
+                registro["status_validacao_nutricional"] = "Revisao necessaria"
+            produtos_status.append(registro)
+
         for parametro, campo in (
             ("nome", "nome"),
             ("marca", "marca_padronizada"),
@@ -98,10 +106,11 @@ class FiltrosProdutosTest(unittest.IsolatedAsyncioTestCase):
             ("validacao", "status_validacao_nutricional"),
         ):
             with self.subTest(parametro=parametro):
-                valor = next(produto[campo] for produto in self.produtos if produto[campo])
+                base = produtos_status if parametro == "validacao" else self.produtos
+                valor = next(produto[campo] for produto in base if produto[campo])
                 if parametro in ("qualidade", "validacao"):
                     esperado = [
-                        produto for produto in self.produtos if produto[campo] == valor
+                        produto for produto in base if produto[campo] == valor
                     ]
                 else:
                     valor = valor.split()[0].translate(ascii_minusculas)

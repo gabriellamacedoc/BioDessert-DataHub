@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from typing import Optional
 
 
@@ -69,7 +69,9 @@ class ProdutoResponse(BaseModel):
     licenca_base: Optional[str] = None
     completude: Optional[float] = None
     qualidade_registro: Optional[str] = None
-    status_validacao_nutricional: Optional[str] = None
+    status_validacao_nutricional: Optional[str] = Field(
+        None, validation_alias=AliasChoices("status_nutricional_efetivo", "status_validacao_nutricional")
+    )
     observacao_nutricional: Optional[str] = None
     calcio_100g_original: Optional[float] = None
     sodio_100g_original: Optional[float] = None

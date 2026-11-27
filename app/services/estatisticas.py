@@ -4,7 +4,7 @@ from statistics import mean, median
 
 from sqlalchemy import select
 
-from app.models.produto import Produto
+from app.models.produto import ORIGINAIS_NUTRICIONAIS, Produto
 from app.services.filtros import filtros_recorte
 
 NUTRIENTES = {
@@ -35,13 +35,6 @@ ALEGACOES = (
     "sem_lactose", "sem_adicao_acucar", "zero_acucar", "alto_teor_proteico",
     "organico", "sem_gluten", "alegacao_probiotica",
 )
-
-ORIGINAIS = {
-    "calcio_100g": "calcio_100g_original",
-    "sodio_100g": "sodio_100g_original",
-    "acucares_adicionados_100g": "acucares_adicionados_100g_original",
-}
-
 
 def listar_versoes_dados(db):
     campo = Produto.versao_base
@@ -113,7 +106,7 @@ def painel_estatistico(produtos):
             "valor_original": getattr(produto, original),
         }
         for produto in produtos
-        for campo, original in ORIGINAIS.items()
+        for campo, original in ORIGINAIS_NUTRICIONAIS.items()
         if getattr(produto, original) is not None and getattr(produto, campo) is None
     ]
     return {
@@ -143,7 +136,7 @@ def painel_estatistico(produtos):
         "inconsistencias": {
             "valores_sinalizados": len(inconsistencias),
             "produtos_sinalizados": len({item["id"] for item in inconsistencias}),
-            "status": frequencia(produtos, ("status_validacao_nutricional",)),
+            "status": frequencia(produtos, ("status_nutricional_efetivo",)),
             "itens": inconsistencias,
         },
     }

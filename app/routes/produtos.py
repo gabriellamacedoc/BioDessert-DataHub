@@ -72,7 +72,7 @@ def listar_produtos(
 
     for valor, coluna in (
         (qualidade, Produto.qualidade_registro),
-        (validacao, Produto.status_validacao_nutricional),
+        (validacao, Produto.status_nutricional_efetivo),
     ):
         filtro = filtro_textual(coluna, valor)
         if filtro is not None:

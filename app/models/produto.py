@@ -1,5 +1,13 @@
-from sqlalchemy import Column, Integer, String, Float, Text, Boolean
+from sqlalchemy import Column, Integer, String, Float, Text, Boolean, and_, case, or_
+from sqlalchemy.orm import column_property
 from app.database import Base
+
+
+ORIGINAIS_NUTRICIONAIS = {
+    "calcio_100g": "calcio_100g_original",
+    "sodio_100g": "sodio_100g_original",
+    "acucares_adicionados_100g": "acucares_adicionados_100g_original",
+}
 
 
 class Produto(Base):
@@ -97,3 +105,12 @@ class Produto(Base):
     relevancia_pesquisa = Column(Text)
     evidencia_classificacao = Column(Text)
     versao_base = Column(Text)
+
+
+Produto.status_nutricional_efetivo = column_property(case(
+    (or_(*(
+        and_(getattr(Produto, original).is_not(None), getattr(Produto, campo).is_(None))
+        for campo, original in ORIGINAIS_NUTRICIONAIS.items()
+    )), "Revisao necessaria"),
+    else_=Produto.status_validacao_nutricional,
+))
