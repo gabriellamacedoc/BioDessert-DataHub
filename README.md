@@ -10,28 +10,62 @@ API e painel da Frente C — Consumidor e Mercado do projeto de pesquisa vincula
 - `docs/` e `graficos/` reúnem a documentação, a metodologia e as figuras da pesquisa.
 - `data/` contém o catálogo, as evidências, os snapshots e as exportações locais. Consulte o [procedimento de restauração](docs/restauracao-backup-local.md) para recuperar os arquivos necessários à execução e aos testes.
 
-## Executar localmente
+## Instalação e execução
 
-A partir da raiz do projeto, com Python 3.14 no macOS:
+Na raiz do clone, instale Python 3.14 e execute em macOS ou Linux:
 
 ```bash
-python3 -m venv .venv
+python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+python -m scripts.inicializar_demo data/demo
+BIODESSERT_DB_PATH=data/demo/produtos.db \
+BIODESSERT_EVIDENCIAS_DB_PATH=data/demo/evidencias.db \
+BIODESSERT_RELEASE_PATH=data/demo/consolidado \
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-O dashboard está em [localhost:8000/dashboard/](http://127.0.0.1:8000/dashboard/) e o Swagger em [localhost:8000/docs](http://127.0.0.1:8000/docs). O painel é servido pelo FastAPI e consulta a API na mesma origem. Ele usa HTML, CSS e JavaScript nativos. Essa escolha reaproveita o servidor e dispensa um segundo processo, um build de frontend e dependências de CDN.
+O modo de demonstração cria bancos **vazios**, com esquemas compatíveis. O comando de inicialização exige um diretório inexistente. No Windows, use `py -3.14 -m venv .venv`, ative com `.venv\Scripts\Activate.ps1` e defina as três variáveis com `$env:NOME="caminho"` antes do comando Uvicorn.
 
-### Selecionar o banco
+Abra o [dashboard](http://127.0.0.1:8000/dashboard/) e o [Swagger/OpenAPI](http://127.0.0.1:8000/docs). HTML, CSS e JavaScript são servidos pelo FastAPI na mesma origem.
 
-O caminho padrão é `data/processed/curada_v2_1/biodessert_v2_1.db`. A API abre o arquivo em modo somente leitura e informa a versão dos dados em `GET /`. O dashboard mostra a versão informada pela API. Para selecionar outro SQLite compatível, defina `BIODESSERT_DB_PATH` antes de iniciar o servidor. Por exemplo, para consultar a referência v2.0:
+### Executar com os dados reais
+
+Obtenha estes três pacotes por um canal autorizado e mantenha os caminhos padrão ou exporte as variáveis de `.env.example`.
+
+| Variável | Caminho padrão | Conteúdo |
+|---|---|---|
+| `BIODESSERT_DB_PATH` | `data/processed/curada_v2_1/biodessert_v2_1.db` | Produtos e composição nutricional do catálogo histórico |
+| `BIODESSERT_EVIDENCIAS_DB_PATH` | `data/evidencias_cientificas.db` | Evidências históricas de Freire |
+| `BIODESSERT_RELEASE_PATH` | `data/processed/estavel_20261127` | Pasta com `consolidado.db` e `manifesto.json` da distribuição 2026.11.27 |
 
 ```bash
-BIODESSERT_DB_PATH=data/biodessert.db python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Caminhos relativos são resolvidos a partir do diretório de execução. Reinicie o processo para aplicar uma mudança de configuração. Se o arquivo selecionado estiver ausente, a API falha na inicialização com o caminho esperado.
+O processo lê os bancos em modo somente leitura. Se o catálogo histórico estiver ausente, a partida falha. A ausência, incompatibilidade ou corrupção das bases de evidências e da distribuição consolidada retorna HTTP 503 nas consultas dependentes. A API e os arquivos estáticos do dashboard são executáveis em outro computador com o modo de demonstração do clone. Os dados reais exigem os arquivos autorizados.
+
+Para validar um pacote montado, compare o SHA-256 de `consolidado.db` com `manifesto.json`, abra `/bases/resumo` e confirme a versão. Para retornar a uma distribuição anterior compatível, ajuste `BIODESSERT_RELEASE_PATH` e reinicie o processo. Os endpoints históricos continuam disponíveis por seus próprios arquivos de origem.
+
+### Bases consolidadas
+
+| Base | Variáveis e unidade de observação | Exposição |
+|---|---|---|
+| Ciência | Estudo, DOI, produto experimental, etapa, grupo, variável, valor, unidade, escala, denominador e localizador | Transcrições conferidas com fonte. Resultados conflitantes ou sem confirmação ficam fora. |
+| Consumo | Código e descrição USDA, registros, pessoas no código e média amostral em gramas | Agregados descritivos dos recordatórios NHANES, Estados Unidos, sem identificadores individuais |
+| Catálogo | Produto, marca, categoria, massa, GTIN quando comprovado, identificador da fonte e URL | Cadastro complementar separado do catálogo nutricional histórico |
+| Mercado | SKU, preço em BRL, preço por 100 g, estabelecimento, canal, data, local, disponibilidade online e origem | Observações históricas de Recife com identificação e quantidade suficientes |
+| Avaliações | Categoria, número de avaliações e produtos, menções a sabor, textura, preço e aceitação | Agregados de Amazon Reviews 2023, sem texto livre ou identificadores de conta |
+
+O código e os esquemas acompanham o repositório. Bancos, PDFs, capturas de sites, extratos individuais, avaliações e auditorias locais ficam fora do Git. Consulte as condições de cada fonte antes de transferir qualquer pacote. O catálogo Open Food Facts segue ODbL. O [NHANES](https://www.cdc.gov/nchs/policy/data-user-agreement.html) é para uso estatístico sob o acordo NCHS. A distribuição local mantém as referências e hashes para a auditoria da ciência e dos demais recortes.
+
+### Testes
+
+```bash
+python -m unittest discover -s tests -p test_consolidacao.py -v
+```
+
+A suíte completa de regressão utiliza os bancos históricos e os arquivos de referência locais da pesquisa. Com esses arquivos restaurados, execute `python -m unittest discover -s tests -v`.
 
 ## Reproduzir a base
 
@@ -62,7 +96,11 @@ python -m scripts.gerar_graficos_v2 --relevancia "Escopo principal" --saida graf
 | `/analises/estatisticas/{secao}` | Uma seção estatística do recorte |
 | `/analises/comparacao-sabores`, `/analises/comparacao-ingredientes` | Comparações exploratórias entre o estudo e o catálogo do escopo principal |
 | `/evidencias/estudos`, `/evidencias/estudos/{id}`, `/evidencias/resumo` | Cadastro de estudos e síntese das evidências agregadas |
+| `/bases/resumo` | Versão consolidada, contagens, limitações e manifesto |
+| `/bases/ciencia`, `/bases/consumo`, `/bases/catalogo`, `/bases/mercado`, `/bases/avaliacoes` | Consultas paginadas à distribuição consolidada |
 | `/evidencias/{secao}` | Seções disponíveis em rotas próprias de demografia, sabores, ingredientes funcionais, motivações, barreiras, classes temáticas, hábitos, limitações e evidências qualitativas |
+
+Em `/bases/{base}`, `limite` aceita 1 a 100 e `offset` começa em zero. A resposta contém `total`, `limite`, `offset` e `itens`. A ciência aceita `estudo` e `unidade`, consumo aceita `codigo_usda`, catálogo e avaliações aceitam `categoria` e mercado aceita `marca`. Parâmetros fora desses recortes retornam 422 e consultas válidas sem resultados retornam HTTP 200 com lista vazia.
 
 Os novos endpoints estatísticos aceitam `relevancia` e `categoria_final` combinados. Use os valores de classificação armazenados, como `Escopo principal` e `Iogurte grego`. Seções disponíveis:
 

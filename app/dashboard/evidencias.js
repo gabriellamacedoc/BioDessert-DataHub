@@ -65,6 +65,10 @@ async function mostrarEvidencias() {
       api("/analises/comparacao-ingredientes"),
     ]);
     const estudo = dados.estudos[0];
+    if (!estudo) {
+      estado.textContent = "Sem estudos cadastrados nesta distribuição.";
+      return;
+    }
     const fonte = elemento("a", estudo.doi);
     fonte.href = estudo.fonte;
     destino.append(elemento("h3", estudo.titulo), elemento("p", estudo.referencia), fonte);

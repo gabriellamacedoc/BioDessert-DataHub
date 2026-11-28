@@ -31,3 +31,11 @@ data/reproducao*/
 
 # Cópia local do artigo científico
 1-s2.0-S0963996925022124-main-2.pdf
+
+# Dados e evidências de auditoria com condições próprias de redistribuição
+/auditorias/
+/data/demo/
+*.sqlite
+*.sqlite3
+*.xpt
+*.parquet

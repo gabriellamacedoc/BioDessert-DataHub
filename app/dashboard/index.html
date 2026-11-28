@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="./painel.css">
   <script src="./painel.js" defer></script>
   <script src="./evidencias.js" defer></script>
+  <script src="./consolidacao.js" defer></script>
 </head>
 <body>
   <header>
@@ -83,6 +84,22 @@
       <h2 id="titulo-evidencias">Consumidores e Evidências Científicas</h2>
       <p id="estado-evidencias" role="status">Carregando evidências…</p>
       <div id="evidencias"></div>
+    </section>
+    <section class="cartao" aria-labelledby="titulo-consolidado">
+      <h2 id="titulo-consolidado">Bases consolidadas</h2>
+      <p id="estado-consolidado" role="status">Carregando bases…</p>
+      <label>Base <select id="base-consolidada">
+        <option value="ciencia">Evidências científicas conferidas</option>
+        <option value="consumo">Consumo por alimento</option>
+        <option value="catalogo">Catálogo complementar</option>
+        <option value="mercado">Preços e disponibilidade</option>
+        <option value="avaliacoes">Avaliações por categoria</option>
+      </select></label>
+      <ul id="registros-consolidados"></ul>
+      <nav aria-label="Paginação das bases consolidadas">
+        <button id="consolidado-anterior" type="button" disabled>Anterior</button>
+        <button id="consolidado-proximo" type="button" disabled>Próxima</button>
+      </nav>
     </section>
   </main>
 

@@ -1,10 +1,12 @@
 import logging
+import os
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 
 from app.database import RAIZ
 
-BANCO = RAIZ / "data/evidencias_cientificas.db"
+BANCO = Path(os.getenv("BIODESSERT_EVIDENCIAS_DB_PATH") or RAIZ / "data/evidencias_cientificas.db").expanduser().resolve()
 DOI = "10.1016/j.foodres.2025.117874"
 FONTE = f"https://doi.org/{DOI}"
 SECOES = {

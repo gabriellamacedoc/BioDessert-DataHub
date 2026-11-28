@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, engine, get_db
 from app.models.produto import Produto
-from app.routes import produtos, analises, evidencias
+from app.routes import produtos, analises, evidencias, consolidacao
 
 from app.services.evidencias import DOI, FONTE
 from app.services.estatisticas import listar_versoes_dados
@@ -43,6 +43,7 @@ app = FastAPI(
 app.include_router(produtos.router)
 app.include_router(analises.router)
 app.include_router(evidencias.router)
+app.include_router(consolidacao.router)
 app.mount(
     "/dashboard",
     StaticFiles(directory=Path(__file__).with_name("dashboard"), html=True),
