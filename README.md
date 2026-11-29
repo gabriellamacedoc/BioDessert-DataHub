@@ -61,11 +61,19 @@ O código e os esquemas acompanham o repositório. Bancos, PDFs, capturas de sit
 
 ### Testes
 
-```bash
-python -m unittest discover -s tests -p test_consolidacao.py -v
+A regressão autocontida usa bancos temporários com dados sintéticos:
+
+```sh
+python -B -m scripts.regressao autocontido
 ```
 
-A suíte completa de regressão utiliza os bancos históricos e os arquivos de referência locais da pesquisa. Com esses arquivos restaurados, execute `python -m unittest discover -s tests -v`.
+A regressão histórica usa os arquivos autorizados da pesquisa:
+
+```sh
+python -B -m scripts.regressao historico --insumos DIRETORIO_AUTORIZADO
+```
+
+Consulte o [inventário e as instruções de regressão](docs/reproducao-regressao.md) e a [nota de seguimento da auditoria de 29/11/2026](docs/seguimento-auditoria-2026-11-29.md).
 
 ## Reproduzir a base
 
