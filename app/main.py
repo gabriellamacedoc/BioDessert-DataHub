@@ -1,95 +1,59 @@
-from contextlib import asynccontextmanager
+import json
 from pathlib import Path
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.database import SessionLocal, engine, get_db
-from app.models.produto import Produto
-from app.routes import produtos, analises, evidencias, consolidacao
+from app.consulta.rotas import router as consultas
+from app.database import get_db
+from app.routes.produtos import router as produtos
+from app.services.estatisticas import painel_estatistico, selecionar_produtos
+from app.services.evidencias import EvidenciasIndisponiveis, FONTE, ler_evidencias
 
-from app.services.evidencias import DOI, FONTE
-from app.services.estatisticas import listar_versoes_dados
+WEB = Path(__file__).with_name("web")
+app = FastAPI(title="BioDessert-DataHub", version="2.2.0",
+              description="Catálogo e consulta Open Food Facts, pesquisa de preferências e análise de avaliações autorizadas.")
+app.include_router(consultas)
+app.include_router(produtos)
+app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
-@asynccontextmanager
-async def lifespan(_):
+@app.get("/", include_in_schema=False)
+def plataforma():
+    return FileResponse(WEB / "index.html")
+
+
+@app.get("/ingredientes", tags=["Ingredientes e composição"], summary="Frequências e composição do levantamento de referência")
+def composicao(db: Session = Depends(get_db)):
+    return {"fonte": "Open Food Facts — catálogo de referência v2.1",
+            **painel_estatistico(selecionar_produtos(db))}
+
+
+@app.get("/preferencias", tags=["Preferências dos consumidores"], summary="Consultar as dez tabelas agregadas de Freire et al.")
+def preferencias():
     try:
-        with SessionLocal() as db:
-            db.execute(select(Produto).limit(0))
-        yield
-    finally:
-        engine.dispose()
-
-app = FastAPI(
-    title="BioDessert DataHub",
-    description="""
-    API de pesquisa da Frente C - Consumidores.
-
-    Disponibiliza informações sobre produtos lácteos,
-    ingredientes, composição nutricional e características
-    de produtos cadastrados na Open Food Facts.
-
-    Fonte: Open Food Facts.
-    Licença da base: Open Database License (ODbL).
-    """,
-    version="2.2.0",
-    lifespan=lifespan
-)
-
-app.include_router(produtos.router)
-app.include_router(analises.router)
-app.include_router(evidencias.router)
-app.include_router(consolidacao.router)
-app.mount(
-    "/dashboard",
-    StaticFiles(directory=Path(__file__).with_name("dashboard"), html=True),
-    name="dashboard",
-)
+        tabelas = ler_evidencias()
+    except EvidenciasIndisponiveis as erro:
+        raise HTTPException(503, "Resultados de Freire indisponíveis.") from erro
+    return {"fonte": FONTE, "registros": sum(map(len, tabelas.values())),
+            "tabelas": tabelas}
 
 
-@app.get("/", tags=["Geral"])
-def inicio(db: Session = Depends(get_db)):
-    versoes = listar_versoes_dados(db)
-    return {
-        "projeto": "BioDessert DataHub",
-        "frente": "Frente C - Consumidores",
-        "versao": app.version,
-        "versao_dados": versoes[0] if len(versoes) == 1 else None,
-        "versoes_dados": versoes,
-        "status": "API em funcionamento",
-        "documentacao": "/docs",
-        "dashboard": "/dashboard/"
-    }
-
-
-@app.get("/fontes", tags=["Geral"])
+@app.get("/fontes", tags=["Fontes"], summary="Consultar metodologia e dicionário de dados")
 def fontes():
-
-    return [
-        {
-            "nome": "Open Food Facts",
-            "tipo": "Base de produtos alimenticios",
-            "url": "https://world.openfoodfacts.org/",
-            "licenca": "ODbL",
-            "situacao": "Integrada"
-        },
-        {
-            "nome": "Consumer Behavior and Choice for New Dairy Product",
-            "tipo": "Pesquisa de consumidores",
-            "doi": "10.58116/UEK/PUBLZH",
-            "situacao": "Fonte catalogada"
-        },
-        {
-            "nome": "Freire et al. (2026)",
-            "tipo": "Evidências científicas agregadas",
-            "doi": DOI,
-            "url": FONTE,
-            "situacao": "Resultados agregados conferidos no PDF",
-            "disponibilidade_dados": "Mediante solicitação aos autores (p. 11).",
-            "microdados_integrados": False,
-        },
-    ]
+    return {
+        "bases": [
+            {"id": "of", "nome": "Open Food Facts", "referencia": "https://world.openfoodfacts.org/",
+             "metodo": "Levantamento inicial curado v2.1, com 298 produtos, 85 marcas e 91 campos com ID. A consulta direta é independente.",
+             "contribuicao": "Mapeia sabores, ingredientes e composição já observados em produtos.",
+             "limite": "Cadastro colaborativo. Frequências do catálogo descrevem a oferta observada."},
+            {"id": "freire", "nome": "Freire et al. (2026)", "referencia": FONTE,
+             "metodo": "Extração dos resultados publicados, com 84 registros agregados e qualitativos distribuídos em dez tabelas.",
+             "contribuicao": "Ajuda a formular hipóteses de sabor, ingredientes e atributos para a avaliação de sobremesas.",
+             "limite": "Amostra de 177 participantes. Consulte denominadores, unidades e status por resultado."},
+        ],
+        "avaliacoes": "Sem conector externo autorizado. Analise somente lotes autorizados e desidentificados.",
+        "variaveis": json.loads((WEB / "dicionario.json").read_text(encoding="utf-8")),
+    }

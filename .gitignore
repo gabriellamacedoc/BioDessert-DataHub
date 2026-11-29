@@ -1,41 +1,6 @@
 .venv/
 __pycache__/
 *.py[cod]
-.pytest_cache/
 .DS_Store
 .env
-.env.*
-!.env.example
-.netrc
-*.pem
-*.key
-*.p12
-*.pfx
-*.tmp
-*.swp
-*.log
-.idea/
-.vscode/
-*.db
-*.db-shm
-*.db-wal
-*.db-journal
-data/raw/
-data/processed/
-data/backups/
-data/reproducao*/
-/backups-locais/
-
-# Arquivos locais de intercâmbio de dados
-/data/distribuicao/
-
-# Cópia local do artigo científico
-1-s2.0-S0963996925022124-main-2.pdf
-
-# Dados e evidências de auditoria com condições próprias de redistribuição
-/auditorias/
-/data/demo/
-*.sqlite
-*.sqlite3
-*.xpt
-*.parquet
+/data/*

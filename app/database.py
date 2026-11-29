@@ -2,6 +2,7 @@ import os
 import sqlite3
 from pathlib import Path
 
+from fastapi import HTTPException
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import QueuePool
@@ -9,7 +10,6 @@ from sqlalchemy.pool import QueuePool
 from app.services.filtros import normalizar_texto
 
 RAIZ = Path(__file__).resolve().parents[1]
-BANCO_V2_0 = RAIZ / "data/biodessert.db"
 BANCO_PADRAO = RAIZ / "data/processed/curada_v2_1/biodessert_v2_1.db"
 VARIAVEL_BANCO = "BIODESSERT_DB_PATH"
 CAMINHO_BANCO = Path(os.environ.get(VARIAVEL_BANCO) or BANCO_PADRAO).expanduser().resolve()
@@ -39,5 +39,7 @@ Base = declarative_base()
 
 
 def get_db():
+    if not CAMINHO_BANCO.is_file():
+        raise HTTPException(503, "Catálogo de referência indisponível.")
     with SessionLocal() as db:
         yield db

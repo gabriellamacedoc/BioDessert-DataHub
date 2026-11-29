@@ -36,12 +36,6 @@ ALEGACOES = (
     "organico", "sem_gluten", "alegacao_probiotica",
 )
 
-def listar_versoes_dados(db):
-    campo = Produto.versao_base
-    consulta = select(campo).where(campo.isnot(None), campo != "").distinct().order_by(campo)
-    return list(db.scalars(consulta))
-
-
 def selecionar_produtos(db, relevancia=None, categoria_final=None):
     consulta = select(Produto).where(*filtros_recorte(Produto, relevancia, categoria_final))
     return list(db.scalars(consulta.order_by(Produto.id)))

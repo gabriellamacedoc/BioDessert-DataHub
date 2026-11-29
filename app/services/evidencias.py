@@ -58,7 +58,8 @@ def ler_evidencias():
                 faltantes = campos.difference(coluna[0] for coluna in consulta.description)
                 if faltantes:
                     raise sqlite3.DatabaseError(f"{tabela}: colunas ausentes {sorted(faltantes)}")
-                dados[tabela] = [dict(linha) for linha in consulta]
+                dados[tabela] = [{chave: linha[chave] for chave in linha.keys() if chave in campos}
+                                 for linha in consulta]
             return dados
     except (sqlite3.Error, OSError) as erro:
         logger.error("Banco científico indisponível em %s: %s", BANCO, erro)
