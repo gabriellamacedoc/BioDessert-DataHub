@@ -1,6 +1,6 @@
 # BioDessert DataHub
 
-API e painel da Frente C — Consumidor e Mercado do projeto de pesquisa vinculado à FACEPE. A API 2.2.0 e o dashboard usam, por padrão, a base curada v2.1 de produtos da Open Food Facts.
+API e painel da Frente C — Consumidor e Mercado do projeto de pesquisa. A API 2.2.0 e o dashboard usam, por padrão, a base curada v2.1 de produtos da Open Food Facts.
 
 ## Estrutura do projeto
 
