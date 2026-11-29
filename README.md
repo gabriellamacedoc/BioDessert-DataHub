@@ -1,14 +1,41 @@
-# BioDessert DataHub
+# BioDessert-DataHub
 
-API e painel da Frente C — Consumidor e Mercado do projeto de pesquisa. A API 2.2.0 e o dashboard usam, por padrão, a base curada v2.1 de produtos da Open Food Facts.
+O BioDessert-DataHub reúne dados de catálogo, consumo, estudos científicos e observações de mercado para apoiar as pesquisas da **Frente C — Consumo e Mercado** sobre lácteos funcionais, fermentados e sobremesas. A plataforma permite explorar intuições de pesquisa, conferir suas fontes e consultar os registros autorizados por trás dos indicadores.
 
-## Estrutura do projeto
+## Como explorar
 
-- `app/` contém a API FastAPI e o dashboard estático.
-- `scripts/` contém os fluxos de coleta, tratamento, curadoria, importação e geração de gráficos.
-- `tests/` contém os testes de API, dados e processamento.
-- `docs/` e `graficos/` reúnem a documentação, a metodologia e as figuras da pesquisa.
-- `data/` contém o catálogo, as evidências, os snapshots e as exportações locais. Consulte o [procedimento de restauração](docs/restauracao-backup-local.md) para recuperar os arquivos necessários à execução e aos testes.
+- **Início e descobertas**. Veja resultados por pergunta, menções e preferências medidas nos respectivos estudos e o mapa de evidências.
+- **Produtos e mercado**. Consulte fichas comerciais, rankings de características encontradas, cobertura nutricional, preços por 100 g e agregados de avaliações.
+- **Banco de dados**. Navegue por bases, registros e variáveis com busca, filtros e contagens de valores válidos, ausentes e distintos.
+- **Fontes e metodologia**. Confira proveniência, critérios de validação e versões. O dicionário contém 339 entradas por conjunto, tabela e campo e 160 nomes técnicos distintos.
+
+No catálogo completo, natural aparece em 49 dos 171 produtos com sabor identificado. Cálcio está preenchido em 159 dos 298 produtos. Em Freire et al., morango aparece em 50 menções. Menções, escolhas medidas em estudos específicos e frequência de rótulos têm unidades diferentes. Veja a [documentação analítica](docs/etapa-6-2.md).
+
+## Bases e versões
+
+A API ativa é **2.2.0**. O catálogo é **v2.1**. A distribuição estável é **2026.11.27**. Freire é uma fonte histórica separada.
+
+| Conjunto usado na configuração completa | Registros | Campos | Origem |
+|---|---:|---:|---|
+| Catálogo comercial | 298 | 91, incluindo ID | Open Food Facts, curadoria local, 85 marcas padronizadas |
+| Ciência consolidada | 1.320 | 18 | Publicações científicas, 15 IDs de estudo |
+| Consumo agregado | 37 | 7 | CDC/NHANES 2017–2018, a partir de 609 linhas de 559 participantes nos EUA |
+| Catálogo complementar | 11 | 9 | Fabricantes e varejistas |
+| Ofertas estáveis | 8 | 17 | Recife, uma rede, 27/11/2026 |
+| Avaliações agregadas | 4 | 9 | Amazon Reviews 2023, 128 avaliações de 25 produtos no recorte |
+| Evidências de Freire | 84 | 18 a 23 por tabela | Freire et al. (2026), dez tabelas incluindo o cadastro |
+
+A distribuição estável soma 1.380 linhas de granularidades diferentes. As 84 linhas de Freire e os 298 produtos são inventariados à parte. O catálogo descreve a cobertura dos rótulos. O recorte NHANES é descritivo e não ponderado. Preços descrevem a captura de uma rede em uma data. Menções em avaliações não medem sentimento. Os seis alertas nutricionais permanecem na [trilha de curadoria](docs/base-curada-v2-1.md). O compartilhamento dos arquivos depende das condições de cada fonte.
+
+## Estrutura e acesso
+
+- `app/` contém a API FastAPI, o acesso SQLite somente leitura e a interface em HTML, CSS e JavaScript em `app/dashboard/`.
+- `scripts/` reúne coleta, tratamento, validação, curadoria, reprodução e o executor de regressão.
+- `tests/` e `tests_autocontidos/` contêm as duas suítes de teste.
+- `docs/` e `graficos/` reúnem documentação técnica e científica e figuras de referência. `.env.example` documenta a configuração de dados.
+- Bancos reais, bases brutas, artefatos de auditoria e insumos com redistribuição pendente são mantidos localmente. Consulte a [restauração autorizada](docs/restauracao-backup-local.md) e a [matriz de entrega e hospedagem](docs/entrega-e-hospedagem.md).
+
+Abra a interface em `/dashboard/` e o Swagger em `/docs` da instância configurada. O repositório é privado. A hospedagem autenticada está em preparação, com acesso sujeito às permissões do grupo.
 
 ## Instalação e execução
 
@@ -53,13 +80,15 @@ Para validar um pacote montado, compare o SHA-256 de `consolidado.db` com `manif
 |---|---|---|
 | Ciência | Estudo, DOI, produto experimental, etapa, grupo, variável, valor, unidade, escala, denominador e localizador | Transcrições conferidas com fonte. Resultados conflitantes ou sem confirmação ficam fora. |
 | Consumo | Código e descrição USDA, registros, pessoas no código e média amostral em gramas | Agregados descritivos dos recordatórios NHANES, Estados Unidos, sem identificadores individuais |
-| Catálogo | Produto, marca, categoria, massa, GTIN quando comprovado, identificador da fonte e URL | Cadastro complementar separado do catálogo nutricional histórico |
+| Catálogo | Produto, marca, categoria, massa, GTIN quando comprovado, identificador da fonte e URL | Cadastro complementar separado do catálogo nutricional curado |
 | Mercado | SKU, preço em BRL, preço por 100 g, estabelecimento, canal, data, local, disponibilidade online e origem | Observações históricas de Recife com identificação e quantidade suficientes |
 | Avaliações | Categoria, número de avaliações e produtos, menções a sabor, textura, preço e aceitação | Agregados de Amazon Reviews 2023, sem texto livre ou identificadores de conta |
 
 O código e os esquemas acompanham o repositório. Bancos, PDFs, capturas de sites, extratos individuais, avaliações e auditorias locais ficam fora do Git. Consulte as condições de cada fonte antes de transferir qualquer pacote. O catálogo Open Food Facts segue ODbL. O [NHANES](https://www.cdc.gov/nchs/policy/data-user-agreement.html) é para uso estatístico sob o acordo NCHS. A distribuição local mantém as referências e hashes para a auditoria da ciência e dos demais recortes.
 
 ### Testes
+
+A [documentação da interface de pesquisa](docs/interface-pesquisa.md) descreve a navegação, os recortes, a pré-visualização local e os critérios de interpretação.
 
 A regressão autocontida usa bancos temporários com dados sintéticos:
 
@@ -142,10 +171,8 @@ Consulte o [guia da integração e das limitações](docs/integracao-freire-2026
 
 A [etapa de expansão](docs/expansao-candidata-v3.md) registra consultas, qualidade e reprodução da candidata separada. A API e o dashboard continuam usando a v2.1.
 
-## Testes
+## Continuidade e autoria
 
-```bash
-python -m unittest discover -s tests -v
-```
+Próximas etapas: validar a hospedagem autenticada com a Frente C, obter autorizações por fonte para os extratos pendentes e revisar as lacunas de consumo, recompra e comparabilidade entre estudos.
 
-A suíte usa o banco padrão v2.1 e o snapshot de referência v2.0. Rode-a sem sobrescrever `BIODESSERT_DB_PATH`. Ela chama a aplicação FastAPI via ASGI e verifica filtros, paginação, valores ausentes, estatísticas, arquivos do dashboard e o catálogo de fontes. A suíte também reproduz as quatro etapas dos dados em diretório temporário e verifica migração, backup, reimportação, IDs e códigos duplicados em bancos temporários. O Git ignora os bancos, os dados brutos e os processados. Para reproduzir a versão em outra máquina, disponibilize o snapshot bruto ou o CSV consolidado licenciado antes de importar.
+**Autoria do projeto:** Maria Gabriella Macedo.
