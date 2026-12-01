@@ -1,2 +1,1 @@
 -r requirements.txt
-Faker==40.63.0

@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from app.database import RAIZ
+RAIZ = Path(__file__).resolve().parents[2]
 
 BANCO = Path(os.getenv("BIODESSERT_EVIDENCIAS_DB_PATH") or RAIZ / "data/evidencias_cientificas.db").expanduser().resolve()
 DOI = "10.1016/j.foodres.2025.117874"

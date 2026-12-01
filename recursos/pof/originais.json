@@ -1,0 +1,58 @@
+[
+  {
+    "arquivo": "Cadastro_de_Produtos.zip",
+    "url": "https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/Cadastro_de_Produtos.zip",
+    "atualizacao_indice_ibge": "2026-11-27 13:59",
+    "bytes": 204125,
+    "sha256": "519ce1faffed3ed94eeeb7a497c57df8e74a193b0079daf37344341b4242fd6b"
+  },
+  {
+    "arquivo": "Dados.zip",
+    "url": "https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/Dados.zip",
+    "atualizacao_indice_ibge": "2026-11-30 10:00",
+    "bytes": 144117405,
+    "sha256": "803a09334e08b89048c97c7219e3c501c8a2a566b44276e9244158909195c1a1"
+  },
+  {
+    "arquivo": "Documentacao.zip",
+    "url": "https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/Documentacao.zip",
+    "atualizacao_indice_ibge": "2026-11-30 10:00",
+    "bytes": 6018879,
+    "sha256": "b5108f5bc74d020939d24a19f8e26489ed3824967423a46da05743ea1ea83d9b"
+  },
+  {
+    "arquivo": "Leiame_%20Microdados_POF2024_2025.pdf",
+    "url": "https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/Leiame_%20Microdados_POF2024_2025.pdf",
+    "atualizacao_indice_ibge": "2026-11-30 10:00",
+    "bytes": 66020,
+    "sha256": "d54b5afc05af533b9e1597f30a6ae7193327ee6f3917ddb051b7fb984cf1d4f6"
+  },
+  {
+    "arquivo": "Memoria_de_Calculo.zip",
+    "url": "https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/Memoria_de_Calculo.zip",
+    "atualizacao_indice_ibge": "2026-11-30 10:00",
+    "bytes": 46292,
+    "sha256": "7d90b229ea281a701f22e03be39d0fb67c0766f8d3788d40f3616ab53002a3b5"
+  },
+  {
+    "arquivo": "Porgramas_de_Leitura.zip",
+    "url": "https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/Porgramas_de_Leitura.zip",
+    "atualizacao_indice_ibge": "2026-11-30 10:00",
+    "bytes": 3707,
+    "sha256": "9f4a0fb3880b5376475f111c814a437817c5af30dec2841c17dc2b5a303eed4e"
+  },
+  {
+    "arquivo": "Questionarios.zip",
+    "url": "https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/Questionarios.zip",
+    "atualizacao_indice_ibge": "2026-11-30 10:00",
+    "bytes": 4179772,
+    "sha256": "9bbfccb91679a4329e571001600d47cecfdf021d26c3ac2a473841b206a12476"
+  },
+  {
+    "arquivo": "Tradutores_das_Tabelas.zip",
+    "url": "https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/Tradutores_das_Tabelas.zip",
+    "atualizacao_indice_ibge": "2026-11-30 10:00",
+    "bytes": 462253,
+    "sha256": "0188586be58fda811b70995b691d886814ab05e10121781ac26724a7c58430da"
+  }
+]

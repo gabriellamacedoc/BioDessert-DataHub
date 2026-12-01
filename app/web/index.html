@@ -1,22 +1,50 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BioDessert-DataHub</title><link rel="stylesheet" href="/static/style.css"><script src="/static/site.js" defer></script></head>
+<title>BioDessert-DataHub</title><link rel="stylesheet" href="/static/style.css?v=4"><script src="/static/site.js?v=4" defer></script></head>
 <body><header><div class="wrap"><a href="#inicio" class="brand">BioDessert<span>DataHub</span></a><a href="/docs">Swagger ↗</a></div></header>
-<nav aria-label="Navegação principal" class="wrap"><a href="#inicio">Início</a><a href="#produtos">Produtos e ingredientes</a><a href="#preferencias">Preferências dos consumidores</a><a href="#avaliacoes">Avaliações de consumidores</a><a href="#dados">Dados e metodologia</a></nav>
+<nav aria-label="Navegação principal" class="wrap"><a href="#inicio">Início</a><a href="#mercado">Consumo e mercado</a><a href="#preferencias">Preferências dos consumidores</a><a href="#avaliacoes" hidden>Avaliações de consumidores</a><a href="#dados">Dados e metodologia</a></nav>
 <main class="wrap">
-<section id="inicio"><h1>Pesquisa para sobremesas lácteas funcionais</h1><p class="lead">Explore ingredientes de produtos existentes, conheça as preferências relatadas na pesquisa de Freire e analise avaliações autorizadas sobre a experiência de consumo.</p>
-<div class="cards"><a href="#produtos"><strong>298</strong> produtos no levantamento inicial</a><a href="#preferencias"><strong>177</strong> participantes na pesquisa de Freire</a></div>
-<p>O levantamento e a consulta à Open Food Facts mostram como os produtos são apresentados. A pesquisa de Freire ajuda a formular hipóteses sobre sabores, ingredientes e atributos. O acesso a novas avaliações de consumidores segue em investigação.</p></section>
-<section id="produtos" hidden><h1>Produtos e ingredientes</h1><div class="panel"><h2>Levantamento de referência v2.1</h2><p>298 produtos e 85 marcas padronizadas. As frequências descrevem o catálogo observado.</p>
-<form id="local"><label>Produto<input name="nome"></label><label>Marca<input name="marca"></label><label>Categoria<input name="categoria"></label><label>Sabor<input name="sabor"></label><label>Ingrediente<input name="ingrediente"></label><button>Filtrar</button></form>
-<div id="catalogo" aria-live="polite"></div><div class="controls"><button id="anterior" disabled>Anterior</button><button id="proximo" disabled>Próxima</button></div>
-<h3>Composição do levantamento</h3><label>Indicador<select id="indicador"><option value="categorias">Categorias</option><option value="sabores">Sabores</option><option value="ingredientes-identificados">Ingredientes</option><option value="ranking-marcas">Marcas</option><option value="microrganismos">Microrganismos</option><option value="prebioticos">Ingredientes com potencial prebiótico</option><option value="nutricao">Composição nutricional</option></select></label><div id="composicao"></div></div>
-<div class="panel"><h2>Consulta direta à Open Food Facts</h2><p>Consulta atual à fonte externa, separada do levantamento local.</p>
-<form id="off"><label>Categoria<select name="categoria"><option>iogurtes</option><option>kefir</option><option>leites-fermentados</option><option>sobremesas-lacteas</option><option>pudins</option><option>mousses</option></select></label><label>Código de barras, se conhecido<input name="codigo" inputmode="numeric" pattern="[0-9]{8,24}"></label><button>Consultar fonte</button></form><div id="externo" aria-live="polite"></div></div></section>
-<section id="preferencias" hidden><h1>Preferências dos consumidores</h1><p>Freire et al. (2026) analisaram 177 participantes. Os resultados orientam hipóteses de formulação e refletem o grupo estudado. Hábitos declarados, motivações e preferências são apresentados em temas próprios.</p><p><a href="https://doi.org/10.1016/j.foodres.2025.117874">Consultar publicação</a></p>
+<section id="inicio">
+<h1>Consumo e mercado de produtos lácteos</h1>
+<p class="lead">Explore aquisições, despesas e perfil das unidades de consumo na POF 2024–2025 do IBGE.</p>
+<div class="cards"><a href="#mercado"><strong>POF 2024–2025</strong> Indicadores de aquisição e despesa</a><a href="#preferencias"><strong>177</strong> participantes na pesquisa de Freire</a></div>
+</section>
+<section id="mercado" hidden>
+<h1>Aquisições e despesas</h1>
+<p>O painel analisa aquisições da caderneta coletiva e despesas de alimentação fora do domicílio. Os registros descrevem aquisições e despesas. O módulo de ingestão individual ainda está fora da divulgação.</p>
+<div id="publicacao-pof" class="panel" aria-live="polite" hidden></div>
+<div id="exploracao-local" hidden>
+<form id="filtros" class="panel">
+<label>Categoria<select name="categoria"></select></label>
+<label>Região<select name="regiao"></select></label>
+<label>UF<select name="uf"></select></label>
+<label>Área<select name="situacao"></select></label>
+<label>Renda mensal da UC<select name="faixa"></select></label>
+<label>Forma de aquisição<select name="forma"></select></label>
+<label>Módulo<select name="modulo"></select></label>
+<button>Aplicar filtros</button><button type="reset">Limpar filtros</button>
+</form>
+<div id="indicadores" aria-live="polite"></div>
+<div class="panel">
+<h2>Comparar grupos</h2>
+<div class="controls">
+<label>Dimensão<select id="dimensao"><option value="categorias">Categoria</option><option value="comparacoes-regionais">Região</option><option value="geografia">UF</option><option value="faixas-renda">Faixa de renda</option><option value="situacao-domiciliar">Área urbana ou rural</option><option value="formas-aquisicao">Forma de aquisição</option></select></label>
+<label>Medida<select id="medida"><option value="registros_amostrais">Registros na amostra</option><option value="despesa_media_mensal_por_uc_rs">Despesa mensal média ponderada por UC</option><option value="despesa_mensal_expandida_rs">Despesa mensal total ponderada</option></select></label>
+</div>
+<div id="grafico"></div>
+</div>
+<div class="panel"><h2>Perfil amostral das unidades de consumo</h2><div id="perfil-pof"></div></div>
+<div class="panel"><h2>Registros da POF</h2>
+<label>Recorte<select id="recorte"><option value="aquisicoes">Conservador</option><option value="classificacao-incerta">Pudins e sobremesas com classificação incerta</option></select></label>
+<div id="aquisicoes" aria-live="polite"></div>
+<div class="controls"><button id="anterior" type="button" disabled>Anterior</button><button id="proximo" type="button" disabled>Próxima</button></div>
+</div>
+</div>
+</section>
+<section id="preferencias" hidden><h1>Preferências dos consumidores</h1><p>Freire et al. (2026) analisaram 177 participantes. Os resultados orientam hipóteses de formulação e refletem o grupo estudado. Hábitos declarados, motivações e preferências são apresentados em temas próprios.</p><p><a href="https://doi.org/10.1016/j.foodres.2025.117874">Consultar publicação</a> · <a href="/preferencias">Ver resultados de Freire em JSON</a></p>
 <div class="panel"><label>Tema da pesquisa<select id="tema"></select></label><div id="freire" aria-live="polite"></div></div></section>
 <section id="avaliacoes" hidden><h1>Avaliações de consumidores</h1><p>Investigue relatos sobre iogurtes, sobremesas lácteas e alimentos funcionais, com atenção a sabor, textura, consistência, preço e experiência de consumo.</p>
 <p>A análise procura palavras e expressões associadas a cada aspecto. Ela conta avaliações com menções e ocorrências. Contexto, polaridade e representatividade exigem análise adicional.</p><p>A plataforma recebe lotes autorizados e desidentificados. Atualmente, nenhuma fonte externa de avaliações está integrada.</p>
 <form id="reviews" class="panel"><label>Uma avaliação por linha<textarea name="textos" rows="8" required></textarea></label><label class="check"><input type="checkbox" name="autorizacao" required> Confirmo a autorização de uso e a desidentificação do material.</label><button>Analisar lote</button><div id="resultado" aria-live="polite"></div></form></section>
-<section id="dados" hidden><h1>Dados e metodologia</h1><div id="fontes"></div><h2>Dicionário de dados</h2><div class="controls"><label>Base<select id="base"><option value="of">Open Food Facts</option><option value="freire">Freire et al.</option></select></label><label>Filtrar variável ou tabela<input id="variavel"></label></div><div id="dicionario"></div><h2>Acesso a avaliações</h2><p>A plataforma analisa lotes fornecidos com autorização, em memória. O retorno contém contagens de aspectos, sem os textos enviados.</p></section>
+<section id="dados" hidden><h1>Dados e metodologia</h1><div id="fontes"></div><h2>Dicionário de dados</h2><div class="controls"><label>Base<select id="base"><option value="pof">POF 2024–2025</option><option value="freire">Freire et al.</option></select></label><label>Filtrar variável ou tabela<input id="variavel"></label></div><div id="dicionario"></div><h2>Acesso a avaliações</h2><p>A plataforma analisa lotes fornecidos com autorização, em memória. O retorno contém contagens de aspectos, sem os textos enviados.</p></section>
 </main><footer class="wrap">BioDessert-DataHub · Projeto de estágio</footer></body></html>

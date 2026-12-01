@@ -1,37 +1,44 @@
 import json
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy.orm import Session
 
 from app.consulta.rotas import router as consultas
-from app.database import get_db
-from app.routes.produtos import router as produtos
-from app.services.estatisticas import painel_estatistico, selecionar_produtos
+from app.configuracao import Modo, modo_execucao
+from app.parametros import sem_parametros
+from app.routes import pof
 from app.services.evidencias import EvidenciasIndisponiveis, FONTE, ler_evidencias
+from app.services.pof import FONTE as FONTE_POF
 
 WEB = Path(__file__).with_name("web")
-app = FastAPI(title="BioDessert-DataHub", version="2.2.0",
-              description="Catálogo e consulta Open Food Facts, pesquisa de preferências e análise de avaliações autorizadas.")
-app.include_router(consultas)
-app.include_router(produtos)
-app.mount("/static", StaticFiles(directory=WEB), name="static")
+comum = APIRouter()
 
 
-@app.get("/", include_in_schema=False)
+def criar_app(modo: Modo | None = None):
+    modo = modo_execucao(modo)
+    app = FastAPI(
+        title="BioDessert-DataHub", version="3.0.0",
+        description=("Frente C — indicadores da POF 2024–2025 e evidências de Freire. "
+                     + ("Modo local com filtros e registros detalhados." if modo == "local" else
+                        "Modo público com tabela nacional fixa e arredondada.")),
+    )
+    app.state.modo = modo
+    app.include_router(comum)
+    app.include_router(pof.router if modo == "local" else pof.publico)
+    if modo == "local":
+        app.include_router(consultas)
+    app.mount("/static", StaticFiles(directory=WEB), name="static")
+    return app
+
+
+@comum.get("/", include_in_schema=False)
 def plataforma():
     return FileResponse(WEB / "index.html")
 
 
-@app.get("/ingredientes", tags=["Ingredientes e composição"], summary="Frequências e composição do levantamento de referência")
-def composicao(db: Session = Depends(get_db)):
-    return {"fonte": "Open Food Facts — catálogo de referência v2.1",
-            **painel_estatistico(selecionar_produtos(db))}
-
-
-@app.get("/preferencias", tags=["Preferências dos consumidores"], summary="Consultar as dez tabelas agregadas de Freire et al.")
+@comum.get("/preferencias", dependencies=[Depends(sem_parametros)], tags=["Preferências dos consumidores"], summary="Consultar as dez tabelas agregadas de Freire et al.")
 def preferencias():
     try:
         tabelas = ler_evidencias()
@@ -41,19 +48,23 @@ def preferencias():
             "tabelas": tabelas}
 
 
-@app.get("/fontes", tags=["Fontes"], summary="Consultar metodologia e dicionário de dados")
-def fontes():
+@comum.get("/fontes", dependencies=[Depends(sem_parametros)], tags=["Fontes"], summary="Consultar metodologia e dicionário de dados")
+def fontes(request: Request):
+    local = request.app.state.modo == "local"
     return {
         "bases": [
-            {"id": "of", "nome": "Open Food Facts", "referencia": "https://world.openfoodfacts.org/",
-             "metodo": "Levantamento inicial curado v2.1, com 298 produtos, 85 marcas e 91 campos com ID. A consulta direta é independente.",
-             "contribuicao": "Mapeia sabores, ingredientes e composição já observados em produtos.",
-             "limite": "Cadastro colaborativo. Frequências do catálogo descrevem a oferta observada."},
+            {"id": "pof", "nome": "POF 2024–2025 — IBGE", "referencia": FONTE_POF,
+             "metodo": "Recorte de códigos oficiais, com despesas da caderneta coletiva e da despesa individual.",
+             "contribuicao": "Descreve aquisições, despesas e perfil socioeconômico por domínio geográfico.",
+             "limite": "A divulgação atual não inclui microdados de ingestão pessoal, quantidade física adquirida ou estabelecimento."},
             {"id": "freire", "nome": "Freire et al. (2026)", "referencia": FONTE,
              "metodo": "Extração dos resultados publicados, com 84 registros agregados e qualitativos distribuídos em dez tabelas.",
              "contribuicao": "Ajuda a formular hipóteses de sabor, ingredientes e atributos para a avaliação de sobremesas.",
              "limite": "Amostra de 177 participantes. Consulte denominadores, unidades e status por resultado."},
         ],
-        "avaliacoes": "Sem conector externo autorizado. Analise somente lotes autorizados e desidentificados.",
-        "variaveis": json.loads((WEB / "dicionario.json").read_text(encoding="utf-8")),
+        "avaliacoes": "Análise local de lotes autorizados e desidentificados." if local else "Indisponível no modo público.",
+        "variaveis": (pof.metadados()["variaveis"] if local else []) + json.loads((WEB / "dicionario.json").read_text()),
     }
+
+
+app = criar_app()

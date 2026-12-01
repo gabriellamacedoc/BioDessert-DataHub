@@ -1,0 +1,35 @@
+{
+  "revisao": "2026-11-30",
+  "categorias": [
+    {
+      "categoria": "Bebidas lácteas",
+      "registros_amostrais_aproximados": 2910,
+      "despesa_media_mensal_por_uc_rs_aproximada": 2.1
+    },
+    {
+      "categoria": "Coalhadas",
+      "registros_amostrais_aproximados": 120,
+      "despesa_media_mensal_por_uc_rs_aproximada": 0.1
+    },
+    {
+      "categoria": "Cremes de leite e natas",
+      "registros_amostrais_aproximados": 5660,
+      "despesa_media_mensal_por_uc_rs_aproximada": 2.7
+    },
+    {
+      "categoria": "Doce de leite",
+      "registros_amostrais_aproximados": 970,
+      "despesa_media_mensal_por_uc_rs_aproximada": 0.8
+    },
+    {
+      "categoria": "Iogurtes (inclui petit suisse conforme cadastro)",
+      "registros_amostrais_aproximados": 9050,
+      "despesa_media_mensal_por_uc_rs_aproximada": 7.0
+    },
+    {
+      "categoria": "Leites fermentados",
+      "registros_amostrais_aproximados": 1410,
+      "despesa_media_mensal_por_uc_rs_aproximada": 1.2
+    }
+  ]
+}

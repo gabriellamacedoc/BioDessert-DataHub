@@ -1,54 +1,103 @@
 # BioDessert-DataHub
 
-Projeto de estágio sobre informações que podem orientar a concepção de sobremesas lácteas funcionais. A plataforma reúne o levantamento Open Food Facts v2.1, a consulta direta à mesma fonte, os resultados agregados de Freire et al. (2026) e uma ferramenta de análise de avaliações autorizadas.
+Projeto de estágio da Frente C — Consumo e Mercado. A plataforma explora aquisições, despesas e perfil socioeconômico das unidades de consumo na POF 2024–2025 do IBGE. As evidências de Freire e a análise de avaliações autorizadas continuam acessíveis.
 
-## Executar
+## Executar em modo local
 
-Use Python 3.14. Instale as dependências em um ambiente virtual e inicie uma única aplicação.
+Use Python 3.14. A API lê as duas bases locais em modo somente leitura.
 
 ```sh
 python3.14 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8006
+.venv/bin/python scripts/construir_pof.py
+BIODESSERT_MODO=local .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8007
 ```
 
-Abra [a plataforma](http://127.0.0.1:8006/) ou [o Swagger](http://127.0.0.1:8006/docs). Para usar as duas referências locais, obtenha as cópias autorizadas com a responsável pelo projeto e use os caminhos abaixo. Também é possível indicar os arquivos com as variáveis de ambiente da tabela. Ambos são abertos em modo somente leitura.
+Abra o [dashboard](http://127.0.0.1:8007/#mercado) ou a [documentação interativa](http://127.0.0.1:8007/docs).
 
-| Referência | Caminho padrão | Variável de ambiente |
+| Base | Caminho padrão | Variável opcional |
 | --- | --- | --- |
-| Open Food Facts v2.1 | `data/processed/curada_v2_1/biodessert_v2_1.db` | `BIODESSERT_DB_PATH` |
+| POF 2024–2025 | `data/pof_2024_2025/tratados/pof.sqlite3` | `BIODESSERT_POF_DB_PATH` |
 | Freire et al. (2026) | `data/evidencias_cientificas.db` | `BIODESSERT_EVIDENCIAS_DB_PATH` |
 
-Uma cópia limpa inicia sem esses insumos. As rotas que dependem deles retornam 503 quando ausentes. A consulta externa, a metodologia e a análise de lotes continuam disponíveis.
+As rotas que consultam a POF retornam 503 se o SQLite estiver ausente, corrompido ou incompatível com o esquema. As consultas a Freire, as regras de análise de avaliações e os arquivos estáticos são independentes do SQLite da POF.
 
-## Usar a plataforma
+## Executar em modo público
 
-- **Início** explica a contribuição e os limites das fontes.
-- **Produtos e ingredientes** permite filtrar os 298 produtos e 85 marcas, consultar as fichas com 90 variáveis e identificador, ver a composição e consultar a Open Food Facts por categoria ou código de barras. O catálogo é fixo. Seus números descrevem o levantamento comercial.
-- **Preferências dos consumidores** organiza os 84 registros em dez tabelas do estudo com 177 participantes. Compare as unidades, denominadores e notas por resultado. A divergência de frequência de consumo entre páginas continua em aberto.
-- **Avaliações de consumidores** analisa até 100 textos autorizados e desidentificados por lote. Identifica menções e ocorrências lexicais em português e inglês. O método não avalia sentimentos, intenção real de compra ou representatividade. Os textos são processados em memória e não aparecem na resposta.
-- **Dados e metodologia** reúne as duas fontes e o dicionário com a completude dos dados de referência.
+`BIODESSERT_MODO=publico` é o padrão. Faça a construção em ambiente local. Para servir o modo público, disponibilize somente o arquivo agregado `publicacao.json` e a base científica independente de Freire pelo meio autorizado. A instância pública não precisa do SQLite, dos CSVs ou dos ZIPs da POF.
 
-## Consultas pela API
+```sh
+BIODESSERT_MODO=publico .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8008
+```
 
-| Operação | Rota |
+O agregado homologado acompanha o código em `recursos/pof/publicacao.json`. O painel público da POF funciona com esse arquivo. Freire requer a cópia agregada autorizada instalada localmente. Para indicar outra localização use `BIODESSERT_POF_PUBLICA_PATH`. A tabela é nacional, fixa e arredondada por categoria. O modo público mantém o acesso às evidências agregadas de Freire. Filtros, perfil, rotas de detalhe e análise de lotes ficam disponíveis no modo local. Confira a política da tabela em [Metodologia POF](docs/metodologia-pof.md).
+
+## Reproduzir o tratamento
+
+A revisão adotada é a de 30/11/2026. O diagnóstico inicial está em `data/pof_2024_2025/relatorio.md`. O diretório `data/pof_2024_2025/originais/` contém os oito arquivos do IBGE. O manifesto daquela etapa registra URL, revisão, tamanho e SHA-256. Use os originais correspondentes à revisão documentada. [Diretório oficial do IBGE](https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/)
+
+Para baixar e verificar a revisão com `curl` e depois refazer o inventário, o mapeamento e as contagens:
+
+```sh
+.venv/bin/python -m pip install -r requirements-pof.txt
+.venv/bin/python scripts/coletar_pof.py
+.venv/bin/python scripts/diagnosticar_pof.py
+.venv/bin/python scripts/construir_pof.py
+```
+
+A construção valida o SHA-256 dos originais, lê os TXT por posição e preserva os códigos de oito dígitos. As chaves são `COD_UPA + NUM_DOM` para o domicílio, com `NUM_UC` para a unidade de consumo (UC) e `COD_INFORMANTE` para o informante. Os itens também usam `QUADRO + SEQ` dentro do módulo. O relacionamento das aquisições com a UC é muitos para um. O perfil agrega moradores por UC antes de juntar com o recorte. Linhas coletivas não recebem identificador de pessoa.
+
+O SQLite contém sete tabelas. `aquisicoes` reúne 20.130 registros de 74 códigos em 13.013 UCs. `classificacao_incerta` mantém 636 registros de pudins ou sobremesas genéricas em separado. As outras tabelas guardam produtos, formas, domicílios, unidades de consumo e moradores. As UCs de toda a amostra fornecem o denominador das estimativas. CSVs de todas as tabelas, dicionário em CSV e JSON, resultado da validação, manifesto SHA-256 dos derivados e tabela nacional para o modo público ficam em `data/pof_2024_2025/tratados/`. As sentinelas de valor ignorado são convertidas para nulo com estado explícito. Os indicadores de imputação originais são preservados.
+
+O coletor recusa arquivos com tamanho ou SHA-256 divergente. Se o FTP substituir essa revisão, a reprodução requer uma cópia local da revisão homologada.
+
+## Interpretar o painel
+
+- **Registros na amostra** e **UCs com registro** são contagens sem ponderação. Uma UC pode aparecer em várias categorias. O total deduplica no nível da UC.
+- **Despesa mensal total ponderada** usa o valor oficial deflacionado, anualizado pelo fator do registro, dividido por 12 e multiplicado pelo `PESO_FINAL` da UC. O valor de aquisições não monetárias está incluído quando o filtro de forma permite essas linhas.
+- **Despesa mensal média ponderada por UC** divide o total pelo peso de todas as UCs no domínio de região, UF, situação e faixa de renda. UCs sem registros selecionados entram no denominador. Categoria, módulo e forma restringem o numerador. São estimativas pontuais do recorte analítico, sem intervalos de confiança. A memória de cálculo do IBGE está disponível nos originais.
+- **Perfil amostral** usa as UCs com registro selecionado e os moradores vinculados para descrever composição e renda. O vínculo domiciliar não informa quem comprou ou ingeriu o produto.
+- **Faixas de renda** são agrupamentos analíticos de renda bruta mensal da UC em reais. São até R$ 2 mil, acima de R$ 2 mil até R$ 4 mil, acima de R$ 4 mil até R$ 8 mil, acima de R$ 8 mil até R$ 16 mil e acima de R$ 16 mil. Renda ausente fica em grupo próprio.
+- Não há microdados de ingestão pessoal nessa revisão, nem campos de quantidade física ou estabelecimento de aquisição. As categorias descrevem os códigos do IBGE, sem atribuição de funcionalidade ou efeito probiótico.
+
+## API 3.0.0
+
+O Swagger apresenta as rotas e os filtros do modo selecionado. Parâmetros desconhecidos, repetidos e valores fora do domínio recebem HTTP 422. Combinações de valores válidos sem ocorrência recebem HTTP 200 com resultado vazio. A paginação usa ordenação determinística pelo identificador local.
+
+Rotas de exploração local.
+
+| Rota | Uso |
 | --- | --- |
-| Filtrar o catálogo local | `GET /produtos/?marca=exemplo&limite=5` |
-| Buscar ficha local | `GET /produtos/{id}` ou `GET /produtos/codigo/{codigo_barras}` |
-| Buscar na fonte externa | `GET /produtos/open-food-facts?categoria=iogurtes&limite=2` |
-| Consultar código externo | `GET /produtos/open-food-facts/{codigo}` |
-| Composição e frequências do catálogo | `GET /ingredientes` |
-| Resultados agregados e notas do estudo | `GET /preferencias` |
-| Analisar avaliações | `POST /avaliacoes` com `autorizacao`, `natureza` e `textos` |
-| Fontes e dicionário | `GET /fontes` |
+| `GET /pof/aquisicoes` | Registros paginados do recorte conservador |
+| `GET /pof/classificacao-incerta` | Registros paginados de pudins e sobremesas genéricas |
+| `GET /pof/opcoes` | Valores aceitos nos filtros do dashboard |
+| `GET /pof/categorias`, `/pof/despesas` | Contagens e despesas por categoria |
+| `GET /pof/geografia`, `/pof/comparacoes-regionais`, `/pof/situacao-domiciliar` | Indicadores por UF, região ou área urbana/rural |
+| `GET /pof/faixas-renda`, `/pof/formas-aquisicao` | Indicadores por renda ou forma |
+| `GET /pof/indicadores`, `/pof/painel` | Totais e indicadores reunidos |
+| `GET /pof/perfil` | Perfil amostral das UCs do recorte |
+| `GET /pof/metadados`, `/fontes` | Proveniência, metodologia e dicionário |
+| `GET /preferencias` | Dez tabelas e 84 registros de Freire et al. |
+| `POST /avaliacoes` | Análise em memória de até 100 textos autorizados e desidentificados |
 
-As rotas locais de produtos são do catálogo Open Food Facts v2.1. A consulta direta declara fonte, instante e estado de cada resposta. Campos em branco e alegações de rótulo exigem verificação antes de orientar conclusões.
+O modo público oferece `GET /pof/publico` com a tabela nacional fixa, `GET /pof/metadados` com as regras de divulgação e as rotas comuns `GET /preferencias` e `GET /fontes`. Arquivo agregado ausente ou inválido recebe HTTP 503.
 
-## Acesso a avaliações
+Exemplo de consulta com filtros [aquisições rurais em Pernambuco](http://127.0.0.1:8007/pof/aquisicoes?uf=26&situacao=2&limite=5).
 
-Nenhuma fonte externa de avaliações está integrada. O piloto consultado anteriormente identificou 128 avaliações vinculadas a 25 produtos em Amazon Reviews 2023. A autorização para redistribuir textos de usuários não foi confirmada. Os textos e os arquivos do piloto ficam fora da pasta ativa. A listagem de avaliações do Google Merchant exige autorização da conta e se limita às avaliações vinculadas à conta. A aplicação aceita lotes com permissão de uso, após desidentificação.
+## Acesso e redistribuição
 
-Fontes para a avaliação do acesso. [Conjunto Amazon Reviews 2023](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023), [esclarecimento dos mantenedores sobre licenciamento](https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023/discussions/1) e [requisitos de acesso do Google Merchant](https://developers.google.com/merchant/api/reference/rest/reviews_v1/accounts.productReviews/list).
+O IBGE identifica os downloads do FTP como públicos e descreve os microdados domiciliares de acesso público como desidentificados. A revisão consultada do FTP e o leia-me não explicitam uma licença própria de redistribuição do pacote ou de uma base derivada linha a linha. Originais, SQLite, CSVs e backup ficam na área local ignorada pelo Git. As rotas públicas da POF leem somente a tabela agregada. As rotas locais de consulta omitem as chaves de domicílio, UC e informante. [Diretório oficial do IBGE](https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/) · [Política de acesso a microdados do IBGE](https://www.ibge.gov.br/acesso-informacao/sala-de-acesso-a-dados-restritos.html)
+
+## Estrutura
+
+| Diretório | Conteúdo |
+| --- | --- |
+| `app/` | API FastAPI e dashboard |
+| `scripts/` | Coleta, diagnóstico, construção e validação da base |
+| `recursos/pof/` | Indicadores nacionais homologados e manifesto dos originais |
+| `tests/` | Regressão da API, reconciliação estatística e controles de publicação |
+| `docs/` | Metodologia e homologação |
+| `data/` | Bases e artefatos locais, ignorados pelo Git |
 
 ## Testar
 
@@ -57,4 +106,8 @@ Fontes para a avaliação do acesso. [Conjunto Amazon Reviews 2023](https://hugg
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Faker é usado exclusivamente na suíte, que gera textos fictícios e simula as respostas da Open Food Facts. A verificação dos bancos autorizados e as consultas reais à Open Food Facts são testes de homologação separados.
+A suíte de homologação usa o SQLite da POF e a base de evidências locais. Confira o [relatório de homologação](docs/homologacao-3.0.0.md).
+
+## Autoria
+
+Maria Gabriella Macedo.
