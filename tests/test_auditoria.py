@@ -120,7 +120,7 @@ class Audit(unittest.TestCase):
         self.assertEqual(len(call('/fontes')['variaveis']), 255)
         freire = call('/preferencias')
         self.assertEqual((freire['registros'], len(freire['tabelas'])), (84, 10))
-        self.assertEqual(call('/openapi.json')['info']['version'], '3.0.0')
+        self.assertEqual(call('/openapi.json')['info']['version'], '3.1.0')
         for rota in ('/', '/docs', '/redoc', '/static/site.js', '/static/style.css'):
             call(rota, raw=True)
         with TemporaryDirectory() as temp:

@@ -60,9 +60,11 @@ O coletor recusa arquivos com tamanho ou SHA-256 divergente. Se o FTP substituir
 - **Faixas de renda** são agrupamentos analíticos de renda bruta mensal da UC em reais. São até R$ 2 mil, acima de R$ 2 mil até R$ 4 mil, acima de R$ 4 mil até R$ 8 mil, acima de R$ 8 mil até R$ 16 mil e acima de R$ 16 mil. Renda ausente fica em grupo próprio.
 - Não há microdados de ingestão pessoal nessa revisão, nem campos de quantidade física ou estabelecimento de aquisição. As categorias descrevem os códigos do IBGE, sem atribuição de funcionalidade ou efeito probiótico.
 
-## API 3.0.0
+## API 3.1.0
 
 O Swagger apresenta as rotas e os filtros do modo selecionado. Parâmetros desconhecidos, repetidos e valores fora do domínio recebem HTTP 422. Combinações de valores válidos sem ocorrência recebem HTTP 200 com resultado vazio. A paginação usa ordenação determinística pelo identificador local.
+
+O catálogo unificado está em `GET /dicionario` e aceita filtros `base`, `tabela`, `dimensao` e `prioridade`. O modo local oferece o catálogo completo e o modo público apresenta as fichas agregadas de Freire. A documentação descreve as regras de preenchimento e a exportação local em CSV. [Catálogo de variáveis](docs/catalogo-variaveis.md)
 
 Rotas de exploração local.
 
@@ -80,7 +82,7 @@ Rotas de exploração local.
 | `GET /preferencias` | Dez tabelas e 84 registros de Freire et al. |
 | `POST /avaliacoes` | Análise em memória de até 100 textos autorizados e desidentificados |
 
-O modo público oferece `GET /pof/publico` com a tabela nacional fixa, `GET /pof/metadados` com as regras de divulgação e as rotas comuns `GET /preferencias` e `GET /fontes`. Arquivo agregado ausente ou inválido recebe HTTP 503.
+O modo público oferece `GET /pof/publico` com a tabela nacional fixa, `GET /pof/metadados` com as regras de divulgação e as rotas comuns `GET /preferencias`, `GET /fontes` e `GET /dicionario`. Arquivo agregado ausente ou inválido recebe HTTP 503.
 
 Exemplo de consulta com filtros [aquisições rurais em Pernambuco](http://127.0.0.1:8007/pof/aquisicoes?uf=26&situacao=2&limite=5).
 

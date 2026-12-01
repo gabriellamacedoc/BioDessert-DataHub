@@ -1,0 +1,105 @@
+import sqlite3
+from collections import Counter
+from contextlib import closing
+from itertools import batched as blocos
+from typing import Literal
+
+from fastapi import HTTPException
+
+from app.catalogo import freire, pof as catalogo_pof
+from app.catalogo.modelos import (
+    Base, CategoriaAusencia, FiltrosCatalogo, RespostaCatalogo, ResumoCatalogo, Variavel,
+)
+from app.configuracao import Modo
+from app.services import evidencias, pof
+
+TABELAS = {Base.POF: catalogo_pof.TABELAS, Base.FREIRE: freire.TABELAS}
+FONTES = {Base.POF: pof.FONTE, Base.FREIRE: evidencias.FONTE}
+TIPOS = {"TEXT", "INTEGER", "REAL"}
+
+
+def agregar_tabela(db, base, tabela, campos):
+    # Os identificadores vêm exclusivamente dos catálogos estáticos.
+    esquema = {linha[1]: linha[2] for linha in db.execute(f'PRAGMA table_info("{tabela}")')}
+    medidas = ["count(*)"]
+    for campo in campos:
+        nome = campo.nome_tecnico
+        tipo = esquema.get(nome)
+        if tipo not in TIPOS:
+            raise sqlite3.DatabaseError("Coluna do catálogo ausente ou com tipo incompatível.")
+        coluna = f'"{nome}"'
+        vazio = f"typeof({coluna}) = 'text' AND trim({coluna}, char(9,10,11,12,13,32,160)) = ''"
+        medidas.extend((
+            f"count(CASE WHEN {coluna} IS NULL THEN 1 END)",
+            f"count(CASE WHEN {vazio} THEN 1 END)",
+            f"count(DISTINCT CASE WHEN NOT ({vazio}) THEN {coluna} END)",
+            f"count(CASE WHEN typeof({coluna}) IN ('integer','real') AND {coluna} = 0 THEN 1 END)",
+        ))
+    total, *contagens = db.execute(f'SELECT {", ".join(medidas)} FROM "{tabela}"').fetchone()
+    acesso: Literal["local", "agregado_publico"] = "local" if base == Base.POF else "agregado_publico"
+    for campo, (nulos, vazios, distintos, zeros) in zip(campos, blocos(contagens, 4, strict=True), strict=True):
+        ausentes = nulos + vazios
+        preenchidos = total - ausentes
+        dados = campo.model_dump()
+        if ausentes:
+            dados["motivo_ausencia"] = campo.motivo_ausencia or "Causa não determinada no acervo."
+            dados["categorias_ausencia"] = campo.categorias_ausencia or (
+                CategoriaAusencia.NAO_DETERMINADO,
+            )
+        else:
+            dados["motivo_ausencia"] = None
+            dados["categorias_ausencia"] = ()
+        yield Variavel(
+            **dados, base=base, tabela=tabela, fonte=FONTES[base], tipo=esquema[campo.nome_tecnico],
+            nivel_acesso=acesso, total=total, preenchidos=preenchidos, ausentes=ausentes,
+            percentual_preenchimento=round(100 * preenchidos / total, 2) if total else None,
+            distintos=distintos, nulos=nulos, textos_vazios=vazios, zeros_numericos=zeros,
+        )
+
+
+def selecionar_tabelas(base, filtros):
+    for tabela, campos in TABELAS[base].items():
+        if filtros.tabela is not None and tabela != filtros.tabela:
+            continue
+        selecionados = [
+            campo for campo in campos
+            if (filtros.dimensao is None or campo.dimensao == filtros.dimensao)
+            and (filtros.prioridade is None or campo.prioridade == filtros.prioridade)
+        ]
+        if selecionados:
+            yield tabela, selecionados
+
+
+def ler_campos(db, base, tabelas):
+    db.execute("BEGIN")
+    return [
+        variavel for tabela, campos in tabelas
+        for variavel in agregar_tabela(db, base, tabela, campos)
+    ]
+
+
+def consultar_catalogo(modo: Modo, filtros: FiltrosCatalogo) -> RespostaCatalogo:
+    variaveis = []
+    if modo == "local" and filtros.base in (None, Base.POF):
+        tabelas = list(selecionar_tabelas(Base.POF, filtros))
+        if tabelas:
+            with pof.conectar() as db:
+                variaveis.extend(ler_campos(db, Base.POF, tabelas))
+    if filtros.base in (None, Base.FREIRE):
+        tabelas = list(selecionar_tabelas(Base.FREIRE, filtros))
+        if tabelas:
+            try:
+                with closing(sqlite3.connect(evidencias.BANCO.as_uri() + "?mode=ro", uri=True)) as db:
+                    variaveis.extend(ler_campos(db, Base.FREIRE, tabelas))
+            except (sqlite3.Error, OSError) as erro:
+                raise HTTPException(503, "Catálogo de Freire indisponível.") from erro
+    return RespostaCatalogo(
+        variaveis=variaveis,
+        resumo=ResumoCatalogo(
+            tabelas=len({(v.base, v.tabela) for v in variaveis}),
+            campos=len(variaveis),
+            por_base=dict(Counter(v.base for v in variaveis)),
+            por_dimensao=dict(Counter(v.dimensao for v in variaveis)),
+            por_prioridade=dict(Counter(v.prioridade for v in variaveis)),
+        ),
+    )

@@ -65,7 +65,7 @@ class TesteModos(unittest.TestCase):
     def test_publico_sem_rotas_detalhadas_arquivos_ou_cruzamentos(self):
         app = criar_app("publico")
         _, schema = requisitar("/openapi.json", aplicacao=app)
-        self.assertEqual(set(schema["paths"]), {"/preferencias", "/fontes", "/pof/metadados", "/pof/publico"})
+        self.assertEqual(set(schema["paths"]), {"/preferencias", "/fontes", "/pof/metadados", "/pof/publico", "/dicionario"})
         for rota in ("aquisicoes", "classificacao-incerta", "perfil", "painel", "geografia",
                      "indicadores", "categorias", "formas-aquisicao", "opcoes"):
             self.assertEqual(requisitar("/pof/" + rota, aplicacao=app)[0], 404)

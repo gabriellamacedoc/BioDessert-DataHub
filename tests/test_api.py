@@ -41,11 +41,11 @@ class TesteAPI(unittest.TestCase):
                 self.assertTrue(body)
         status, schema = requisitar("/openapi.json")
         self.assertEqual(status, 200)
-        self.assertEqual(schema["info"]["version"], "3.0.0")
+        self.assertEqual(schema["info"]["version"], "3.1.0")
         self.assertEqual(set(schema["paths"]), {
             "/fontes", "/preferencias", "/avaliacoes", "/pof/opcoes", "/pof/aquisicoes",
             "/pof/classificacao-incerta", "/pof/metadados", "/pof/perfil",
-            "/pof/painel", "/pof/{indicador}",
+            "/pof/painel", "/pof/{indicador}", "/dicionario",
         })
 
     def test_fontes_e_metadados(self):

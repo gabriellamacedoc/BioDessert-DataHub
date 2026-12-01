@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.catalogo.rota import router as catalogo
 from app.consulta.rotas import router as consultas
 from app.configuracao import Modo, modo_execucao
 from app.parametros import sem_parametros
@@ -19,13 +20,14 @@ comum = APIRouter()
 def criar_app(modo: Modo | None = None):
     modo = modo_execucao(modo)
     app = FastAPI(
-        title="BioDessert-DataHub", version="3.0.0",
+        title="BioDessert-DataHub", version="3.1.0",
         description=("Frente C — indicadores da POF 2024–2025 e evidências de Freire. "
                      + ("Modo local com filtros e registros detalhados." if modo == "local" else
                         "Modo público com tabela nacional fixa e arredondada.")),
     )
     app.state.modo = modo
     app.include_router(comum)
+    app.include_router(catalogo)
     app.include_router(pof.router if modo == "local" else pof.publico)
     if modo == "local":
         app.include_router(consultas)
