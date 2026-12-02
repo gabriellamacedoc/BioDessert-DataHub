@@ -1,6 +1,8 @@
 # BioDessert-DataHub
 
-Projeto de estágio da Frente C — Consumo e Mercado. A plataforma explora aquisições, despesas e perfil socioeconômico das unidades de consumo na POF 2024–2025 do IBGE. As evidências de Freire e a análise de avaliações autorizadas continuam acessíveis.
+Projeto de estágio da Frente C — Aquisição e Mercado. A plataforma explora aquisições, despesas e perfil socioeconômico das unidades de consumo na POF 2024–2025 do IBGE. As evidências de Freire e a análise de avaliações autorizadas continuam acessíveis.
+
+A [homologação 3.1.0](docs/homologacao-3.1.0.md) registra o estado da entrega. Para integrar outra frente, consulte o [guia da API](docs/guia-api-frente-c.md).
 
 ## Executar em modo local
 
@@ -31,6 +33,8 @@ BIODESSERT_MODO=publico .venv/bin/python -m uvicorn app.main:app --host 127.0.0.
 ```
 
 O agregado homologado acompanha o código em `recursos/pof/publicacao.json`. O painel público da POF funciona com esse arquivo. Freire requer a cópia agregada autorizada instalada localmente. Para indicar outra localização use `BIODESSERT_POF_PUBLICA_PATH`. A tabela é nacional, fixa e arredondada por categoria. O modo público mantém o acesso às evidências agregadas de Freire. Filtros, perfil, rotas de detalhe e análise de lotes ficam disponíveis no modo local. Confira a política da tabela em [Metodologia POF](docs/metodologia-pof.md).
+
+A [configuração de hospedagem pública](docs/hospedagem-publica.md) inclui o ponto de entrada, a preparação do pacote agregado de Freire e o teste externo. A URL HTTPS será informada após a publicação autorizada.
 
 ## Reproduzir o tratamento
 
@@ -74,7 +78,7 @@ A camada analítica local de Freire está em `/freire/*` e oferece evidências t
 
 A camada analítica local da POF está em `/pof/analitica/*` e distingue valor de aquisição, desembolso monetário, ocorrência ponderada e suporte amostral. [Indicadores analíticos da POF](docs/pof-camada-analitica.md)
 
-A visão geral local está em `GET /frente-c/visao-geral`. O Swagger organiza as rotas em seis grupos da Frente C. O guia reúne consultas prontas, unidades, filtros e o mapeamento para o futuro dashboard. [Guia da API da Frente C](docs/guia-api-frente-c.md)
+A visão geral local está em `GET /frente-c/visao-geral`. O Swagger organiza as rotas em seis grupos da Frente C. O guia reúne consultas prontas, unidades, filtros e o mapeamento para o dashboard e exemplos de integração em Python e JavaScript. [Guia da API da Frente C](docs/guia-api-frente-c.md)
 
 Rotas de exploração local.
 
@@ -118,7 +122,7 @@ O IBGE identifica os downloads do FTP como públicos e descreve os microdados do
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-A suíte de homologação usa o SQLite da POF e a base de evidências locais. Confira o [relatório de homologação](docs/homologacao-3.0.0.md).
+A suíte de homologação usa o SQLite da POF e a base de evidências locais. Confira o [relatório de homologação](docs/homologacao-3.1.0.md).
 
 ## Autoria
 

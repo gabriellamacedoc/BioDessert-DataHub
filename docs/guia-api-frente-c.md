@@ -2,7 +2,7 @@
 
 A API do BioDessert-DataHub pode ser explorada pelo Swagger em `/docs` ou pelo ReDoc em `/redoc`. No servidor local, abra `http://127.0.0.1:8007/docs`. Escolha o grupo temático, abra uma consulta GET, clique em **Try it out**, preencha os filtros que desejar e clique em **Execute**. A resposta aparece na tela. Também é possível abrir uma rota GET diretamente no navegador. [Execução local e pública](../README.md)
 
-O modo local oferece as análises detalhadas da POF e a camada científica de Freire. O modo público mantém a publicação fixa autorizada da POF, o acervo agregado de Freire e os metadados já disponíveis. A nova visão geral é local.
+O modo local oferece as análises detalhadas da POF e a camada científica de Freire. O modo público mantém a publicação fixa autorizada da POF, o acervo agregado de Freire e os metadados já disponíveis. A visão geral detalhada é local.
 
 ## Inventário por grupo do Swagger
 
@@ -11,7 +11,7 @@ Na tabela, `/pa/` abrevia `/pof/analitica/` **somente para leitura do inventári
 | Grupo | Local | Público |
 |---|---|---|
 | Visão geral | `/frente-c/visao-geral`, `/pof/painel`, `/freire/resumo` | — |
-| Consumo e mercado | `/pof/aquisicoes`, `/pof/classificacao-incerta`, `/pof/perfil`, `/pof/{indicador}`, `/pa/resumo-economico`, `/pa/categorias`, `/pa/produtos`, `/pa/monetariedade`, `/pa/ocorrencia`, `/pa/geografia`, `/pa/perfil-socioeconomico`, `/pa/contexto` | `/pof/publico` |
+| Aquisição e mercado | `/pof/aquisicoes`, `/pof/classificacao-incerta`, `/pof/perfil`, `/pof/{indicador}`, `/pa/resumo-economico`, `/pa/categorias`, `/pa/produtos`, `/pa/monetariedade`, `/pa/ocorrencia`, `/pa/geografia`, `/pa/perfil-socioeconomico`, `/pa/contexto` | `/pof/publico` |
 | Preferências dos consumidores | `/preferencias`, `/freire/sabores`, `/freire/ingredientes-funcionais` | `/preferencias` |
 | Comportamento e percepções | `/freire/evidencias`, `/freire/motivacoes`, `/freire/barreiras`, `/freire/habitos`, `/freire/perfil-demografico`, `/freire/classes-tematicas`, `POST /avaliacoes` | — |
 | Desenvolvimento de produtos | `/freire/aplicacoes` | — |
@@ -73,6 +73,7 @@ O cartão referencia `fontes` para período, domínio, filtros e limitações co
 |---|---|
 | 200 | Consulta válida, inclusive resultado vazio ou visão geral com uma fonte disponível |
 | 404 | Rota ausente no modo ou caminho inexistente |
+| 415 | Tipo de conteúdo incompatível no POST de avaliações |
 | 422 | Filtro inválido, repetido ou ausente do contrato |
 | 503 | Fonte necessária indisponível. Na visão geral, ocorre quando ambas as fontes estão indisponíveis. |
 
@@ -90,13 +91,58 @@ O `POST /avaliacoes` mantém os erros específicos para tamanho, conteúdo e aut
 
 No modo local, o cabeçalho `Link` de `/dicionario` aponta para os catálogos derivados com `rel="related"`. O filtro `base` determina os destinos. O Swagger também documenta os vínculos. O JSON do dicionário mantém `resumo` e `variaveis`, e os derivados seguem contabilizados à parte. [Catálogo de variáveis](catalogo-variaveis.md)
 
-## Consumo pela próxima versão do dashboard
+## Consultas do dashboard
 
 | Página | Modo local | Conteúdo autorizado no modo público |
 |---|---|---|
 | Início | `/frente-c/visao-geral` para cartões e links | `/pof/publico`, metadados autorizados |
-| Consumo e mercado | `/pof/opcoes` para filtros. Resumo, categorias, produtos, geografia, contexto e perfil sob `/pof/analitica/` para gráficos e tabelas. Rotas de detalhe para paginação. | `/pof/publico` |
+| Aquisição e mercado | `/pof/opcoes` para filtros. Resumo, categorias, produtos, geografia, contexto e perfil sob `/pof/analitica/` para gráficos e tabelas. Rotas de detalhe para paginação. | `/pof/publico` |
 | Preferências dos consumidores | `/freire/sabores` e `/freire/ingredientes-funcionais` para gráficos e fichas | `/preferencias` |
 | Comportamento e percepções | `/freire/evidencias`, `/freire/motivacoes`, `/freire/barreiras`, `/freire/habitos` e `/freire/classes-tematicas` | `/preferencias` |
-| Oportunidades de desenvolvimento | `/freire/aplicacoes` para hipóteses e referências | Exibição das novas hipóteses não autorizada |
+| Oportunidades de desenvolvimento | `/freire/aplicacoes` para hipóteses e referências | Disponível no modo local |
 | Dados e metodologia | `/fontes`, `/pof/metadados`, `/dicionario` e as rotas de qualidade, precisão e indicadores derivados | `/fontes`, `/pof/metadados` e `/dicionario` no escopo público vigente |
+
+## Integração entre frentes
+
+Obtenha a URL base HTTPS com a equipe da Frente C. No ensaio público local, use `http://127.0.0.1:8008`. O Swagger está em `/docs`, a referência em `/redoc` e o contrato para ferramentas em `/openapi.json`.
+
+| Endpoint GET | Identificação e medidas |
+| --- | --- |
+| `/pof/publico` | Identifique a série por `revisao` e `categoria`. A tabela fixa cobre o Brasil. A contagem amostral é arredondada para múltiplos de dez e a média para R$ 0,10 por UC por mês. O denominador da média é a soma de pesos das UCs do domínio, inclusive as sem registro. O valor de aquisição inclui formas não monetárias. |
+| `/pof/metadados` | Fornece edição, revisão, fonte, metodologia e critérios de divulgação. Consulte antes de interpretar a tabela. |
+| `/preferencias` | Identifique o resultado pela tabela e pelo `id` dentro da tabela. Guarde DOI, página, figura/tabela, unidade, denominador e `status_validacao`. Menções, participantes e percentual do corpus são unidades distintas. Preserve os valores nulos e os campos de aproximação. |
+| `/fontes` | Identificadores `pof` e `freire`, referências e limites de cada fonte. |
+| `/dicionario` | Identifique cada variável por `base`, `tabela` e `nome_tecnico`. No modo público estão disponíveis as fichas agregadas de Freire. |
+
+Não há chave de junção entre participantes de Freire e UCs da POF. Para integrar resultados, mantenha a fonte, a revisão e a unidade junto a cada medida. Aquisição, desembolso monetário, consumo declarado e preferência declarada respondem a perguntas distintas. Uma frequência declarada não mede ingestão observada. As sugestões sobre sobremesas são hipóteses para teste.
+
+### Python
+
+```python
+import json
+import os
+from urllib.request import urlopen
+
+base = os.environ["BIODESSERT_API_URL"].rstrip("/")
+with urlopen(f"{base}/pof/publico", timeout=90) as resposta:
+    publicacao = json.load(resposta)
+for linha in publicacao["categorias"]:
+    print(publicacao["revisao"], linha["categoria"],
+          linha["despesa_media_mensal_por_uc_rs_aproximada"], "R$/UC/mês (aprox.)")
+```
+
+### JavaScript
+
+```javascript
+async function consultarPreferencias(base) {
+  const resposta = await fetch(new URL("/preferencias", base), { credentials: "omit" });
+  if (!resposta.ok) throw new Error(`Falha na API (HTTP ${resposta.status})`);
+  const dados = await resposta.json();
+  return dados.tabelas.preferencias_sabores.map(
+    ({ id, variavel, frequencia_absoluta, unidade, denominador, status_validacao }) =>
+      ({ id, variavel, frequencia_absoluta, unidade, denominador, status_validacao })
+  );
+}
+```
+
+HTTP 422 indica parâmetros inválidos ou incompatíveis. HTTP 503 indica fonte temporariamente indisponível. HTTP 415 se aplica ao `POST /avaliacoes` local quando o cliente envia tipo de conteúdo diferente de `application/json`. Para testar os cinco endpoints em conjunto, execute `python -B tests/verificar_integracao_publica.py URL_BASE` de uma máquina consumidora. [Hospedagem e CORS](hospedagem-publica.md)
