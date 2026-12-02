@@ -14,6 +14,7 @@ const noData = "Nenhum registro para a seleção.";
 const normalize = v => String(v ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const readable = v => String(v ?? "").replaceAll("_", " ");
 const surface = (title, html, note = "") => `<section class="surface"><h2>${escape(title)}</h2>${note ? `<p class="note">${escape(note)}</p>` : ""}${html}</section>`;
+const disclosure = (title, html) => `<details class="disclosure supplemental"><summary>${escape(title)}</summary>${html}</details>`;
 const empty = (msg = noData) => `<p class="status">${escape(msg)}</p>`;
 const fields = pairs => `<dl class="field-list">${pairs.map(([key,value]) =>
   `<dt>${escape(key)}</dt><dd>${escape(value ?? "Indisponível")}</dd>`).join("")}</dl>`;
@@ -24,6 +25,8 @@ async function api(path, options) {
   catch { throw Error("Falha de conexão. Verifique se o servidor está ativo."); }
   if (!response.ok) {
     if (response.status === 503) throw Error("A fonte está temporariamente indisponível.");
+    if (response.status === 413) throw Error("O lote ultrapassa o tamanho permitido.");
+    if (response.status === 415) throw Error("Use o formato JSON para enviar o lote.");
     if (response.status === 422) throw Error("Confira os filtros ou os dados informados.");
     throw Error("A consulta não pôde ser concluída.");
   }
@@ -124,8 +127,11 @@ function home() {
         });
         const links = {contexto_economico:"mercado", sabores:"preferencias", ingredientes_funcionais:"preferencias",
           motivacoes:"comportamento", barreiras:"comportamento", percepcoes:"comportamento"};
+        const destaque = values.slice(0, 2);
+        const extras = values.slice(2);
         return surface(section.titulo, values.length ?
-          `<div class="metrics">${values.join("")}</div><p class="muted">Fonte: ${escape(source.nome)} · ${escape(source.periodo_referencia)}</p>
+          `<div class="metrics">${destaque.join("")}</div>
+          ${extras.length ? disclosure("Mais resultados", `<div class="metrics">${extras.join("")}</div>`) : ""}<p class="muted">Fonte: ${escape(source.nome)} · ${escape(source.periodo_referencia)}</p>
           <a href="#${links[section.tema]}">Ver análise completa</a>` :
           empty(section.estado === "indisponivel" ? "Fonte indisponível neste momento." : noData),
           section.tema === "contexto_economico" ? "Estimativas pontuais com precisão ainda não determinada." : "");
@@ -231,14 +237,14 @@ function refreshMarket() {
   compare();
   load($("perfil-mercado"), async () => {
     const data = await analytica("perfil-socioeconomico");
-    return surface("Perfil amostral das unidades de consumo", table(
+    return table(
       ["Grupo","UCs","Moradores vinculados","Moradores por UC vinculada","UCs com idades completas","UCs com menores entre idades completas"],
       data.composicao_amostral.map(r => [r.grupo === "dominio" ? "Domínio" : "Com registro",
         [r.ucs, n(r.ucs)], [r.moradores_vinculados, n(r.moradores_vinculados)],
         [r.media_amostral_moradores_por_uc_vinculada, n(r.media_amostral_moradores_por_uc_vinculada)],
         [r.ucs_com_idades_completas, n(r.ucs_com_idades_completas)],
         [r.proporcao_amostral_ucs_com_menores_entre_idades_completas, pct(r.proporcao_amostral_ucs_com_menores_entre_idades_completas)]]
-      ), true), data.interpretacao);
+      ), true) + `<p class="muted supplemental">${escape(data.interpretacao)}</p>`;
   });
   for (const kind of ["conservador", "incerto"]) {
     state.offsets[kind] = 0;
@@ -277,7 +283,7 @@ function compare() {
     })), $("medida-mercado").selectedOptions[0].text);
     const isCategory = dimension === "categorias";
     return chart + (rows.length > 10 ? empty("O gráfico apresenta até dez grupos. A tabela contém todos.") : "") +
-      table(["Grupo", "Valor por UC/mês", "Desembolso por UC/mês", "Valor expandido/mês", "Ocorrência ponderada",
+      disclosure("Tabela completa da comparação", table(["Grupo", "Valor por UC/mês", "Desembolso por UC/mês", "Valor expandido/mês", "Ocorrência ponderada",
         "Registros", "UCs com registro", "UCs no domínio", ...(isCategory ? ["Participação no recorte"] : [])],
       rows.map(row => [label(row), [row.valor_medio_mensal_aquisicao_por_uc_rs, rs(row.valor_medio_mensal_aquisicao_por_uc_rs)],
         [row.desembolso_medio_mensal_por_uc_rs, rs(row.desembolso_medio_mensal_por_uc_rs)],
@@ -285,7 +291,7 @@ function compare() {
         [row.proporcao_ponderada_ucs_com_registro, pct(row.proporcao_ponderada_ucs_com_registro)],
         [row.registros_amostrais, n(row.registros_amostrais)], [row.ucs_distintas_com_registro, n(row.ucs_distintas_com_registro)],
         [row.ucs_amostrais_dominio, n(row.ucs_amostrais_dominio)],
-        ...(isCategory ? [[row.participacao_categoria_no_valor, pct(row.participacao_categoria_no_valor)]] : [])]), true);
+        ...(isCategory ? [[row.participacao_categoria_no_valor, pct(row.participacao_categoria_no_valor)]] : [])]), true));
   });
 }
 
@@ -364,9 +370,9 @@ function evidenceChart(rows, title, kind = "contagem", showTable = true) {
     label: row.variavel, value: value(row), display: valueLabel(row, kind),
     approx: kind === "contagem" && row.valor_exato == null && row.valor_aproximado != null,
   }));
-  return bars(chartRows, title) + (showTable ? table(["Resultado", "Medida", "Unidade", "Validação"], rows.map(row => [
+  return bars(chartRows, title) + (showTable ? disclosure("Tabela com unidades e validação", table(["Resultado", "Medida", "Unidade", "Validação"], rows.map(row => [
     row.variavel, [value(row), valueLabel(row, kind)], row.unidade_original, row.estado_validacao,
-  ]), true) : "") + evidenceSet(rows);
+  ]), true)) : "") + evidenceSet(rows);
 }
 const article = '<a href="https://doi.org/10.1016/j.foodres.2025.117874">Consultar o artigo de Freire et al.</a>';
 
@@ -422,12 +428,12 @@ function behavior() {
     ["Hábitos declarados", async () => {
       const rows = await evidenceList("habitos");
       return '<p class="note">As versões da frequência de iogurte divergem. Os valores foram mantidos tal como publicados.</p>' +
-        conflictTable(rows, "Frequência de consumo", [2,9], ["Métodos · p. 2", "Resultados · p. 9 / Fig. 6F"]) + evidenceSet(rows);
+        conflictTable(rows, "Frequência de consumo", [2,9], ["Métodos · p. 2", "Resultados · p. 9 / Fig. 6F"]) + disclosure("Fichas das versões publicadas", evidenceSet(rows));
     }],
     ["Perfil dos participantes", async () => '<p class="note">A amostra por bola de neve descreve o grupo consultado. Os denominadores demográficos nem sempre foram publicados.</p>' +
-      demographic(await evidenceList("perfil-demografico"))],
+      disclosure("Consultar perfil da amostra", demographic(await evidenceList("perfil-demografico")))],
     ["Classes temáticas", async () => '<p class="note">Percentuais do corpus textual classificado. Eles não representam proporções de consumidores nem segmentos de mercado.</p>' +
-      evidenceChart(await evidenceList("classes-tematicas"), "Percentual do corpus textual", "percentual")],
+      disclosure("Consultar classes do corpus", evidenceChart(await evidenceList("classes-tematicas"), "Percentual do corpus textual", "percentual"))],
     ["Necessidades e percepções", async () => evidenceSet(mode === "local" ?
       await evidenceList("evidencias?dimensao=necessidades_e_percepcoes") : await evidenceList("qualitativas"))],
   ]);
@@ -438,10 +444,11 @@ function opportunities() {
     const result = await api("/freire/aplicacoes");
     const byId = new Map(result.evidencias.map(row => [row.id, row]));
     return result.aplicacoes.map(app => surface(app.caracteristica,
-      fields([["Evidência observada", app.resultado_observado], ["Interpretação", app.interpretacao],
-        ["Possível aplicação", app.possivel_aplicacao], ["Hipótese a testar", app.hipotese_a_testar],
-        ["Limitação", app.limitacao], ["Informação para validar", app.informacao_adicional]]) +
-      `<details class="disclosure supplemental"><summary>Consultar evidências de origem</summary>${evidenceSet(app.evidencias.map(id => byId.get(id)).filter(Boolean))}</details>`
+      fields([["Evidência observada", app.resultado_observado], ["Hipótese a testar", app.hipotese_a_testar],
+        ["Informação para validar", app.informacao_adicional]]) +
+      disclosure("Aplicação, limitações e fontes", fields([["Interpretação", app.interpretacao],
+        ["Possível aplicação", app.possivel_aplicacao], ["Limitação", app.limitacao]]) +
+        evidenceSet(app.evidencias.map(id => byId.get(id)).filter(Boolean)))
     )).join("");
   });
 }
@@ -454,9 +461,16 @@ function dictionaryView(data) {
   dictionary.data = data;
   dictionary.page = 0;
   const counts = data.resumo.por_prioridade;
-  return surface("Dicionário de variáveis", `<p class="muted">${n(data.resumo.campos)} campos originais em ${n(data.resumo.tabelas)} tabelas. Indicadores derivados são apresentados separadamente.</p>
-    <div class="actions"><button type="button" data-prioridade="analitico_prioritario">${n(counts.analitico_prioritario ?? 0)} prioritários</button>
-    <button type="button" data-prioridade="complementar">${n(counts.complementar ?? 0)} complementares</button></div>
+  const bases = Object.entries(data.resumo.por_base).map(([base, count]) => {
+    const tables = new Map(data.variaveis.filter(row => row.base === base).map(row => [row.tabela, row.total]));
+    const records = base === "pof" ? `${n(tables.get("aquisicoes"))} registros no recorte conservador e ${n(tables.get("classificacao_incerta"))} de classificação incerta` :
+      `${n([...tables.values()].reduce((sum, value) => sum + value, 0))} registros agregados ou documentais`;
+    return card(base === "pof" ? "POF/IBGE" : "Freire et al.", `${n(count)} campos`, records);
+  });
+  return surface("Dicionário de variáveis", `<p class="muted">${n(data.resumo.campos)} campos em ${n(data.resumo.tabelas)} tabelas. Um campo em duas tabelas conta duas vezes.</p>
+    <div id="inventario-fontes" class="metrics">${bases.join("")}</div>
+    <div class="actions" role="group" aria-label="Filtrar pela prioridade do campo">${Object.entries(priorityLabels).map(([key, label]) =>
+      `<button type="button" data-prioridade="${key}" aria-pressed="false">${n(counts[key] ?? 0)} · ${label}</button>`).join("")}</div>
     <form id="catalogo-filtros" class="filter-grid supplemental">
       <label>Busca por nome<input name="busca" type="search" placeholder="Ex.: valor de aquisição"></label>
       <label>Base<select name="base"><option value="">Todas</option>${Object.keys(data.resumo.por_base).map(base => `<option value="${escape(base)}">${base === "pof" ? "POF/IBGE" : "Freire et al."}</option>`).join("")}</select></label>
@@ -482,6 +496,9 @@ function dictionaryTables() {
 function dictionaryRender() {
   const form = $("catalogo-filtros").elements;
   const term = normalize(form.busca.value.trim());
+  document.querySelectorAll("[data-prioridade]").forEach(button => {
+    button.setAttribute("aria-pressed", button.dataset.prioridade === form.prioridade.value);
+  });
   const rows = dictionary.data.variaveis.filter(row =>
     (!form.base.value || row.base === form.base.value) && (!form.tabela.value || row.tabela === form.tabela.value) &&
     (!form.dimensao.value || row.dimensao === form.dimensao.value) && (!form.prioridade.value || row.prioridade === form.prioridade.value) &&
@@ -512,7 +529,7 @@ function dataTab(tab) {
     load(root, async () => {
       const data = await cached("/fontes");
       return data.bases.map(base => surface(base.nome, fields(tab === "fontes" ?
-        [["Método",base.metodo],["Contribuição",base.contribuicao],["Limite",base.limite]] : [["Limitação",base.limite]]) +
+        [["Método",base.metodo],["Contribuição",base.contribuicao]] : [["Limitação",base.limite]]) +
         `<p class="supplemental"><a href="${escape(base.referencia)}">Consultar fonte original</a></p>`)).join("") +
         (tab === "limites" ? surface("Como interpretar", '<p>As unidades de consumo da POF e os participantes de Freire pertencem a fontes distintas. Menções, aquisições e hipóteses de desenvolvimento têm interpretações próprias.</p>') : "");
     });
@@ -569,6 +586,10 @@ function dataTab(tab) {
 }
 
 marketForm.elements.regiao.addEventListener("change", regions);
+marketForm.addEventListener("invalid", event => {
+  const details = event.target.closest("details");
+  if (details) details.open = true;
+}, true);
 marketForm.addEventListener("submit", event => {
   event.preventDefault();
   state.selection = new URLSearchParams([...new FormData(marketForm)].filter(([,value]) => value));

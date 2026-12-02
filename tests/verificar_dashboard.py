@@ -190,6 +190,8 @@ def validar_local(chrome, base):
     bruto = str(pof["valor_medio_mensal_aquisicao_por_uc_rs"]).replace(".", ",").ljust(5, "0")
     assert bruto in chrome.js("document.querySelector('#visao').innerText")
     navegar(chrome, base, "mercado", "local")
+    assert chrome.js("document.querySelector('[name=codigo_produto]').closest('details').open === false")
+    assert chrome.js("[...document.querySelectorAll('#filtros > .filter-grid select')].map(el => el.name).join(',')") == "categoria,regiao,uf"
     chrome.js("""document.querySelector('[name=regiao]').value='Nordeste';
                  document.querySelector('[name=regiao]').dispatchEvent(new Event('change'));
                  document.querySelector('[name=uf]').value='26';
@@ -211,6 +213,8 @@ def validar_local(chrome, base):
     assert chrome.js("document.querySelector('#preferencias-corpo .evidence[open]').innerText.includes('Tabela 2')")
     navegar(chrome, base, "comportamento", "local")
     assert chrome.js("document.querySelector('#comportamento-corpo').innerText.includes('Fig. 6F')")
+    chrome.js("[...document.querySelectorAll('#comportamento-corpo summary')].find(el => "
+              "el.innerText === 'Consultar perfil da amostra').click()")
     assert chrome.js("document.querySelector('#comportamento-corpo').innerText.includes('Figura 6E')")
     chrome.js("""document.querySelector('#avaliacoes').open=true;
                  document.querySelector('#reviews textarea').value='Exemplo sintético: gostei do sabor e da textura.';
@@ -222,8 +226,13 @@ def validar_local(chrome, base):
     navegar(chrome, base, "dados", "local")
     chrome.js("document.querySelector('[data-tab=dicionario]').click()")
     chrome.aguardar("document.querySelector('#catalogo-resultados')?.innerText.includes('255 campos')")
+    inventario = chrome.js("document.querySelector('#inventario-fontes').innerText")
+    for trecho in ("67 campos", "188 campos", "20.130 registros", "636 de classificação incerta", "84 registros"):
+        assert trecho in inventario, inventario
+    assert chrome.js("document.querySelectorAll('[data-prioridade]').length") == 4
     chrome.js("document.querySelector('[data-prioridade=analitico_prioritario]').click()")
     assert chrome.js("document.querySelector('#catalogo-resultados').innerText.includes('28 campos')")
+    assert chrome.js("document.querySelector('[data-prioridade=analitico_prioritario]').getAttribute('aria-pressed')") == "true"
     chrome.js("""const f=document.querySelector('#catalogo-filtros');f.elements.prioridade.value='';
                  f.elements.busca.value='Valor Corrente';
                  f.elements.busca.dispatchEvent(new Event('input',{bubbles:true}));""")

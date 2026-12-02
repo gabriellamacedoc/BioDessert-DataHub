@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#153b31">
   <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAbUlEQVR4nGMQtTb8T0vMMLwtmHOkFgNTxQJsBpNrEYYFxBhOikUUW0DIEgZKDSdkCdUswGUJVS3AZsnQswDdEqqkIrpbgGwJ2Tl5cFtAzTxBcmlKVQuoUTYRVeHQ3AJSLMKbkymxCJfaoV/pAwDm+cMJPIl8swAAAABJRU5ErkJggg==">
   <title>BioDessert-DataHub | Frente C</title>
-  <link rel="stylesheet" href="/static/style.css?v=5">
-  <script defer src="/static/site.js?v=5"></script>
+  <link rel="stylesheet" href="/static/style.css?v=6">
+  <script defer src="/static/site.js?v=6"></script>
 </head>
 <body>
   <a class="skip" href="#conteudo">Ir para o conteúdo</a>
@@ -17,9 +17,9 @@
     <nav id="navegacao" aria-label="Navegação principal">
       <a href="#inicio">Início</a>
       <a href="#mercado">Aquisição e mercado</a>
-      <a href="#preferencias">Preferências dos consumidores</a>
+      <a href="#preferencias">Preferências</a>
       <a href="#comportamento">Comportamento e percepções</a>
-      <a href="#oportunidades" data-local hidden>Oportunidades de desenvolvimento</a>
+      <a href="#oportunidades" data-local hidden>Oportunidades</a>
       <a href="#dados">Dados e metodologia</a>
     </nav>
     <div class="sidebar-foot"><a href="/docs">Swagger</a><span id="modo" role="status">Verificando acesso</span></div>
@@ -28,7 +28,7 @@
     <section class="page" id="inicio">
       <header class="hero">
         <p class="eyebrow">SymBio Plus · Frente C</p>
-        <h1>Aquisição e mercado de lácteos</h1>
+        <h1>Dados para criar sobremesas lácteas funcionais</h1>
         <p>Indicadores de aquisição e evidências sobre escolhas de consumidores para orientar o desenvolvimento de sobremesas lácteas funcionais.</p>
         <div class="actions"><a class="button primary" href="#mercado">Explorar mercado</a><a class="button secondary" href="#preferencias">Consultar preferências</a></div>
       </header>
@@ -39,18 +39,23 @@
       <div id="mercado-publico" aria-live="polite"></div>
       <div data-local hidden class="page-flow">
         <form id="filtros" class="surface" aria-label="Filtros de mercado">
-          <div class="section-title"><h2>Filtros de mercado</h2><span class="tag">Recorte conservador</span></div>
+          <h2>Filtros de mercado</h2>
           <div class="filter-grid">
             <label>Categoria<select name="categoria"></select></label>
             <label>Grande Região<select name="regiao"></select></label>
             <label>UF<select name="uf"></select></label>
-            <label>Situação domiciliar<select name="situacao"></select></label>
-            <label>Faixa de renda<select name="faixa"></select></label>
-            <label>Forma de aquisição<select name="forma"></select></label>
-            <label>Instrumento<select name="modulo"></select></label>
-            <label>Contexto<select name="contexto"><option value="">Todos</option><option>Alimentação no domicílio</option><option>Alimentação fora do domicílio</option></select></label>
-            <label>Código oficial <input name="codigo_produto" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" title="Use oito dígitos, inclusive zeros à esquerda"></label>
           </div>
+          <details class="disclosure supplemental">
+            <summary>Mais filtros</summary>
+            <div class="filter-grid">
+              <label>Situação domiciliar<select name="situacao"></select></label>
+              <label>Faixa de renda<select name="faixa"></select></label>
+              <label>Forma de aquisição<select name="forma"></select></label>
+              <label>Instrumento<select name="modulo"></select></label>
+              <label>Contexto<select name="contexto"><option value="">Todos</option><option>Alimentação no domicílio</option><option>Alimentação fora do domicílio</option></select></label>
+              <label>Código oficial <input name="codigo_produto" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" title="Use oito dígitos, inclusive zeros à esquerda"></label>
+            </div>
+          </details>
           <div class="actions"><button class="primary">Aplicar filtros</button><button type="reset" class="secondary">Limpar seleção</button></div>
           <p id="filtros-ativos" class="muted" role="status"></p>
           <div id="opcoes-estado" aria-live="polite"></div>
@@ -71,7 +76,7 @@
           </details>
           <div id="comparacao" aria-live="polite"></div>
         </section>
-        <div id="perfil-mercado" aria-live="polite"></div>
+        <details class="surface disclosure"><summary>Perfil das unidades de consumo</summary><div id="perfil-mercado" aria-live="polite"></div></details>
         <details class="surface disclosure" id="detalhe-conservador"><summary>Registros do recorte conservador</summary><div id="registros-conservador" aria-live="polite"></div></details>
         <details class="surface disclosure" id="detalhe-incerto"><summary>Registros de classificação incerta</summary><p>Pudins e sobremesas genéricas ficam separados do recorte conservador. A base láctea pode não ser identificável no código oficial.</p><div id="registros-incerto" aria-live="polite"></div></details>
       </div>
