@@ -10,6 +10,7 @@ from app.consulta.rotas import router as consultas
 from app.configuracao import Modo, modo_execucao
 from app.freire.rotas import router as freire
 from app.parametros import sem_parametros
+from app.pof_analitica.rotas import router as pof_analitica
 from app.routes import pof
 from app.services.evidencias import EvidenciasIndisponiveis, FONTE, ler_evidencias
 from app.services.pof import FONTE as FONTE_POF
@@ -33,6 +34,7 @@ def criar_app(modo: Modo | None = None):
     if modo == "local":
         app.include_router(consultas)
         app.include_router(freire)
+        app.include_router(pof_analitica)
     app.mount("/static", StaticFiles(directory=WEB), name="static")
     return app
 

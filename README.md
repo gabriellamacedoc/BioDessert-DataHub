@@ -68,6 +68,8 @@ O catálogo unificado está em `GET /dicionario` e aceita filtros `base`, `tabel
 
 A camada analítica local de Freire está em `/freire/*` e oferece evidências temáticas, versões em conflito e hipóteses de desenvolvimento para a Frente C. A consulta agregada `GET /preferencias` mantém o mesmo contrato nos dois modos. [Camada analítica de Freire](docs/freire-camada-analitica.md)
 
+A camada analítica local da POF está em `/pof/analitica/*` e distingue valor de aquisição, desembolso monetário, ocorrência ponderada e suporte amostral. [Indicadores analíticos da POF](docs/pof-camada-analitica.md)
+
 Rotas de exploração local.
 
 | Rota | Uso |
