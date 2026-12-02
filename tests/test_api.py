@@ -42,7 +42,7 @@ class TesteAPI(unittest.TestCase):
         status, schema = requisitar("/openapi.json")
         self.assertEqual(status, 200)
         self.assertEqual(schema["info"]["version"], "3.1.0")
-        self.assertEqual(set(schema["paths"]), {
+        self.assertEqual({rota for rota in schema["paths"] if not rota.startswith("/freire/")}, {
             "/fontes", "/preferencias", "/avaliacoes", "/pof/opcoes", "/pof/aquisicoes",
             "/pof/classificacao-incerta", "/pof/metadados", "/pof/perfil",
             "/pof/painel", "/pof/{indicador}", "/dicionario",

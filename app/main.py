@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from app.catalogo.rota import router as catalogo
 from app.consulta.rotas import router as consultas
 from app.configuracao import Modo, modo_execucao
+from app.freire.rotas import router as freire
 from app.parametros import sem_parametros
 from app.routes import pof
 from app.services.evidencias import EvidenciasIndisponiveis, FONTE, ler_evidencias
@@ -31,6 +32,7 @@ def criar_app(modo: Modo | None = None):
     app.include_router(pof.router if modo == "local" else pof.publico)
     if modo == "local":
         app.include_router(consultas)
+        app.include_router(freire)
     app.mount("/static", StaticFiles(directory=WEB), name="static")
     return app
 
