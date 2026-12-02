@@ -100,3 +100,14 @@ As estatísticas POF das fichas estão disponíveis na API local e no CSV comple
 | Intenção de compra | Os bancos não têm medida de intenção de compra para uma sobremesa definida, quantidade física, preço unitário ou aceitação sensorial observada em teste de produto. |
 
 A classificação incerta da POF mantém separadas as sobremesas cuja base láctea não foi confirmada para todo código. O catálogo preserva o valor publicado e a referência de Freire, com as ausências e divergências do material original.
+
+## Prioridade para desenvolvimento de sobremesas
+
+| Fonte | Campos | Prioritários | Complementares | Metodológicos | Técnicos |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| POF/IBGE | 67 | 15 | 9 | 18 | 25 |
+| Freire et al. | 188 | 13 | 21 | 135 | 19 |
+
+Em **Dados e metodologia → Dicionário**, os cartões mostram campos por fonte e distinguem os registros de aquisição da POF das fichas de evidência de Freire. Os filtros de prioridade aplicam a classificação existente. Os campos metodológicos sustentam a leitura de denominadores, aproximações e condições de coleta. Os campos técnicos preservam o vínculo e a rastreabilidade.
+
+Para selecionar sabores ou ingredientes para teste, consulte as menções de Freire junto à unidade e à referência. Para avaliar alcance econômico, compare categorias e formas de aquisição da POF. A combinação orienta hipóteses para teste sensorial e planejamento de pesquisa. Ainda faltam medidas de aceitação, intenção de compra e disposição a pagar para um protótipo definido. [Guia da API e contrato de evidências](guia-api-frente-c.md)

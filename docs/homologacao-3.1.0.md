@@ -21,3 +21,14 @@ A POF usa pesos no cálculo das estimativas pontuais. A média mensal do recorte
 A partir de uma máquina consumidora, execute `python -B tests/verificar_integracao_publica.py URL_BASE`. O [guia da Frente C](guia-api-frente-c.md) descreve a superfície pública e os exemplos de uso.
 
 [Comparativo de revisões da POF](pof-comparacao-2026-12-02.md) · [Homologação histórica 3.0.0](homologacao-3.0.0.md)
+
+## Refinamento para entrega local
+
+O refinamento parte de `ca9ccd3` e mantém os bancos, as fontes, os filtros, as rotas e os contratos existentes. O [README](../README.md) apresenta a prévia agregada e a execução completa. A hospedagem está suspensa.
+
+- **Instalação limpa no macOS.** Em clone isolado e ambiente Python 3.14 novo, as dependências foram instaladas e passaram em `pip check`. A prévia respondeu sem os bancos locais. Com os oito originais homologados disponíveis, a sequência de coleta, diagnóstico e construção reproduziu os totais. A cópia científica local autorizou a verificação das consultas a Freire e do catálogo de 255 campos.
+- **Banco e indicadores.** A regressão compara totais, ponderações, denominadores e deduplicação com o SQLite. O resumo nacional conservador permanece em R$ 13,90 por UC por mês e as evidências de sabores continuam em menções com denominador da medida nulo.
+- **Desempenho local.** Sete requisições ASGI sequenciais por consulta, no ambiente de desenvolvimento. As medianas foram 2.463 ms no catálogo completo, 235 ms com `base=pof&prioridade=analitico_prioritario`, 800 ms no painel legado e 97 ms no resumo econômico. As medições sustentam a recomendação de consultas filtradas ou específicas. Os tempos variam conforme o ambiente e a carga.
+- **Integração.** O [guia](guia-api-frente-c.md) indica a primeira consulta por finalidade e propõe a troca de evidências agregadas com tamanho amostral e denominador da medida separados. O repositório do Daniel permanece independente e serve de referência para a comparação de métodos.
+- **Regressão final.** Os 53 testes anteriores e uma nova verificação OpenAPI passaram. As 42 consultas concretas locais e cinco públicas retornaram HTTP 200 com as bases instaladas. Os dois bancos passaram em verificação de integridade e os 21 hashes locais conferiram.
+- **Interface e exemplos.** Em Chrome, as seis páginas locais e cinco públicas passaram a 1.440 e 390 px. A validação conferiu filtros, paginação, ordenação, proveniência, estados parciais e o inventário por fonte exibido no catálogo. Os exemplos do guia em Python e JavaScript foram executados por HTTP. O exemplo de Freire devolveu 50 menções para morango e denominador nulo.
