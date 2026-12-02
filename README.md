@@ -4,56 +4,56 @@ Projeto de estágio da Frente C — Aquisição e Mercado. A plataforma explora 
 
 A [homologação 3.1.0](docs/homologacao-3.1.0.md) registra o estado da entrega. Para integrar outra frente, consulte o [guia da API](docs/guia-api-frente-c.md).
 
-## Executar em modo local
+## Instalar
 
-Use Python 3.14. A API lê as duas bases locais em modo somente leitura.
+Peça à responsável acesso ao [repositório privado](https://github.com/gabriellamacedoc/BioDessert-DataHub). Com Git e Python 3.14 instalados, execute:
 
 ```sh
+git clone https://github.com/gabriellamacedoc/BioDessert-DataHub.git
+cd BioDessert-DataHub
 python3.14 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python scripts/construir_pof.py
-BIODESSERT_MODO=local .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8007
 ```
 
-Abra o [dashboard](http://127.0.0.1:8007/#mercado) ou a [documentação interativa](http://127.0.0.1:8007/docs).
+No Windows, use `py -3.14 -m venv .venv` e substitua `.venv/bin/python` por `.venv\Scripts\python.exe`. Para definir o modo no PowerShell, use `$env:BIODESSERT_MODO = "local"` antes do comando Uvicorn.
 
-| Base | Caminho padrão | Variável opcional |
-| --- | --- | --- |
-| POF 2024–2025 | `data/pof_2024_2025/tratados/pof.sqlite3` | `BIODESSERT_POF_DB_PATH` |
-| Freire et al. (2026) | `data/evidencias_cientificas.db` | `BIODESSERT_EVIDENCIAS_DB_PATH` |
+### Prévia agregada da POF
 
-As rotas que consultam a POF retornam 503 se o SQLite estiver ausente, corrompido ou incompatível com o esquema. As consultas a Freire, as regras de análise de avaliações e os arquivos estáticos são independentes do SQLite da POF.
-
-## Executar em modo público
-
-`BIODESSERT_MODO=publico` é o padrão. Faça a construção em ambiente local. Para servir o modo público, disponibilize somente o arquivo agregado `publicacao.json` e a base científica independente de Freire pelo meio autorizado. A instância pública não precisa do SQLite, dos CSVs ou dos ZIPs da POF.
+O JSON homologado acompanha o código. Abra o [painel agregado](http://127.0.0.1:8008/#mercado) ou o [Swagger](http://127.0.0.1:8008/docs).
 
 ```sh
-BIODESSERT_MODO=publico .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8008
+BIODESSERT_MODO=publico .venv/bin/python -B -m uvicorn app.main:app --host 127.0.0.1 --port 8008
 ```
 
-O agregado homologado acompanha o código em `recursos/pof/publicacao.json`. O painel público da POF funciona com esse arquivo. Freire requer a cópia agregada autorizada instalada localmente. Para indicar outra localização use `BIODESSERT_POF_PUBLICA_PATH`. A tabela é nacional, fixa e arredondada por categoria. O modo público mantém o acesso às evidências agregadas de Freire. Filtros, perfil, rotas de detalhe e análise de lotes ficam disponíveis no modo local. Confira a política da tabela em [Metodologia POF](docs/metodologia-pof.md).
+No PowerShell, defina `$env:BIODESSERT_MODO = "publico"` para essa prévia. Sem a cópia científica, **Preferências**, **Comportamento** e as consultas que dependem de Freire indicam indisponibilidade temporária. O agregado da POF continua disponível.
 
-A [configuração de hospedagem pública](docs/hospedagem-publica.md) inclui o ponto de entrada, a preparação do pacote agregado de Freire e o teste externo. A URL HTTPS será informada após a publicação autorizada.
+### Execução local completa
 
-## Reproduzir o tratamento
-
-A revisão adotada é a de 30/11/2026. O diagnóstico inicial está em `data/pof_2024_2025/relatorio.md`. O diretório `data/pof_2024_2025/originais/` contém os oito arquivos do IBGE. O manifesto daquela etapa registra URL, revisão, tamanho e SHA-256. Use os originais correspondentes à revisão documentada. [Diretório oficial do IBGE](https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/)
-
-Para baixar e verificar a revisão com `curl` e depois refazer o inventário, o mapeamento e as contagens:
+Para construir a POF a partir dos originais homologados, tenha `curl` instalado. O coletor usa HTTPS e verifica SHA-256. Se a equipe já forneceu os oito originais da revisão, coloque-os em `data/pof_2024_2025/originais/` e execute a mesma sequência para verificá-los e gerar o manifesto.
 
 ```sh
 .venv/bin/python -m pip install -r requirements-pof.txt
-.venv/bin/python scripts/coletar_pof.py
-.venv/bin/python scripts/diagnosticar_pof.py
-.venv/bin/python scripts/construir_pof.py
+.venv/bin/python -B scripts/coletar_pof.py
+.venv/bin/python -B scripts/diagnosticar_pof.py
+.venv/bin/python -B scripts/construir_pof.py
 ```
+
+Solicite à responsável a **cópia agregada autorizada de Freire** por um canal restrito. Coloque o arquivo em `data/evidencias_cientificas.db` ou configure `BIODESSERT_EVIDENCIAS_DB_PATH`. Os originais, bancos, CSVs e backups ficam em `data/`, fora do Git. Se a POF já estiver preparada, use a cópia homologada em `data/pof_2024_2025/tratados/` ou aponte `BIODESSERT_POF_DB_PATH` para seu SQLite. As rotas abrem os bancos em modo somente leitura e informam HTTP 503 quando a fonte necessária está indisponível.
+
+```sh
+BIODESSERT_MODO=local .venv/bin/python -B -m uvicorn app.main:app --host 127.0.0.1 --port 8007
+```
+
+Abra o [dashboard](http://127.0.0.1:8007/), o [Swagger](http://127.0.0.1:8007/docs), o [ReDoc](http://127.0.0.1:8007/redoc) ou o [OpenAPI](http://127.0.0.1:8007/openapi.json).
+
+## Reprodução da POF
+
+A revisão homologada corresponde aos hashes de 30/11/2026. O diagnóstico gera `data/pof_2024_2025/relatorio.md` e o manifesto necessário à construção. Se os arquivos do FTP mudarem, use uma cópia dos originais que corresponda ao manifesto versionado. [Originais do IBGE](https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/)
 
 A construção valida o SHA-256 dos originais, lê os TXT por posição e preserva os códigos de oito dígitos. As chaves são `COD_UPA + NUM_DOM` para o domicílio, com `NUM_UC` para a unidade de consumo (UC) e `COD_INFORMANTE` para o informante. Os itens também usam `QUADRO + SEQ` dentro do módulo. O relacionamento das aquisições com a UC é muitos para um. O perfil agrega moradores por UC antes de juntar com o recorte. Linhas coletivas não recebem identificador de pessoa.
 
 O SQLite contém sete tabelas. `aquisicoes` reúne 20.130 registros de 74 códigos em 13.013 UCs. `classificacao_incerta` mantém 636 registros de pudins ou sobremesas genéricas em separado. As outras tabelas guardam produtos, formas, domicílios, unidades de consumo e moradores. As UCs de toda a amostra fornecem o denominador das estimativas. CSVs de todas as tabelas, dicionário em CSV e JSON, resultado da validação, manifesto SHA-256 dos derivados e tabela nacional para o modo público ficam em `data/pof_2024_2025/tratados/`. As sentinelas de valor ignorado são convertidas para nulo com estado explícito. Os indicadores de imputação originais são preservados.
 
-O coletor recusa arquivos com tamanho ou SHA-256 divergente. Se o FTP substituir essa revisão, a reprodução requer uma cópia local da revisão homologada.
 
 ## Interpretar o painel
 
