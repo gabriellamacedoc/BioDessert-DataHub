@@ -1,50 +1,106 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BioDessert-DataHub</title><link rel="stylesheet" href="/static/style.css?v=4"><script src="/static/site.js?v=4" defer></script></head>
-<body><header><div class="wrap"><a href="#inicio" class="brand">BioDessert<span>DataHub</span></a><a href="/docs">Swagger ↗</a></div></header>
-<nav aria-label="Navegação principal" class="wrap"><a href="#inicio">Início</a><a href="#mercado">Consumo e mercado</a><a href="#preferencias">Preferências dos consumidores</a><a href="#avaliacoes" hidden>Avaliações de consumidores</a><a href="#dados">Dados e metodologia</a></nav>
-<main class="wrap">
-<section id="inicio">
-<h1>Consumo e mercado de produtos lácteos</h1>
-<p class="lead">Explore aquisições, despesas e perfil das unidades de consumo na POF 2024–2025 do IBGE.</p>
-<div class="cards"><a href="#mercado"><strong>POF 2024–2025</strong> Indicadores de aquisição e despesa</a><a href="#preferencias"><strong>177</strong> participantes na pesquisa de Freire</a></div>
-</section>
-<section id="mercado" hidden>
-<h1>Aquisições e despesas</h1>
-<p>O painel analisa aquisições da caderneta coletiva e despesas de alimentação fora do domicílio. Os registros descrevem aquisições e despesas. O módulo de ingestão individual ainda está fora da divulgação.</p>
-<div id="publicacao-pof" class="panel" aria-live="polite" hidden></div>
-<div id="exploracao-local" hidden>
-<form id="filtros" class="panel">
-<label>Categoria<select name="categoria"></select></label>
-<label>Região<select name="regiao"></select></label>
-<label>UF<select name="uf"></select></label>
-<label>Área<select name="situacao"></select></label>
-<label>Renda mensal da UC<select name="faixa"></select></label>
-<label>Forma de aquisição<select name="forma"></select></label>
-<label>Módulo<select name="modulo"></select></label>
-<button>Aplicar filtros</button><button type="reset">Limpar filtros</button>
-</form>
-<div id="indicadores" aria-live="polite"></div>
-<div class="panel">
-<h2>Comparar grupos</h2>
-<div class="controls">
-<label>Dimensão<select id="dimensao"><option value="categorias">Categoria</option><option value="comparacoes-regionais">Região</option><option value="geografia">UF</option><option value="faixas-renda">Faixa de renda</option><option value="situacao-domiciliar">Área urbana ou rural</option><option value="formas-aquisicao">Forma de aquisição</option></select></label>
-<label>Medida<select id="medida"><option value="registros_amostrais">Registros na amostra</option><option value="despesa_media_mensal_por_uc_rs">Despesa mensal média ponderada por UC</option><option value="despesa_mensal_expandida_rs">Despesa mensal total ponderada</option></select></label>
-</div>
-<div id="grafico"></div>
-</div>
-<div class="panel"><h2>Perfil amostral das unidades de consumo</h2><div id="perfil-pof"></div></div>
-<div class="panel"><h2>Registros da POF</h2>
-<label>Recorte<select id="recorte"><option value="aquisicoes">Conservador</option><option value="classificacao-incerta">Pudins e sobremesas com classificação incerta</option></select></label>
-<div id="aquisicoes" aria-live="polite"></div>
-<div class="controls"><button id="anterior" type="button" disabled>Anterior</button><button id="proximo" type="button" disabled>Próxima</button></div>
-</div>
-</div>
-</section>
-<section id="preferencias" hidden><h1>Preferências dos consumidores</h1><p>Freire et al. (2026) analisaram 177 participantes. Os resultados orientam hipóteses de formulação e refletem o grupo estudado. Hábitos declarados, motivações e preferências são apresentados em temas próprios.</p><p><a href="https://doi.org/10.1016/j.foodres.2025.117874">Consultar publicação</a> · <a href="/preferencias">Ver resultados de Freire em JSON</a></p>
-<div class="panel"><label>Tema da pesquisa<select id="tema"></select></label><div id="freire" aria-live="polite"></div></div></section>
-<section id="avaliacoes" hidden><h1>Avaliações de consumidores</h1><p>Investigue relatos sobre iogurtes, sobremesas lácteas e alimentos funcionais, com atenção a sabor, textura, consistência, preço e experiência de consumo.</p>
-<p>A análise procura palavras e expressões associadas a cada aspecto. Ela conta avaliações com menções e ocorrências. Contexto, polaridade e representatividade exigem análise adicional.</p><p>A plataforma recebe lotes autorizados e desidentificados. Atualmente, nenhuma fonte externa de avaliações está integrada.</p>
-<form id="reviews" class="panel"><label>Uma avaliação por linha<textarea name="textos" rows="8" required></textarea></label><label class="check"><input type="checkbox" name="autorizacao" required> Confirmo a autorização de uso e a desidentificação do material.</label><button>Analisar lote</button><div id="resultado" aria-live="polite"></div></form></section>
-<section id="dados" hidden><h1>Dados e metodologia</h1><div id="fontes"></div><h2>Dicionário de dados</h2><div class="controls"><label>Base<select id="base"><option value="pof">POF 2024–2025</option><option value="freire">Freire et al.</option></select></label><label>Filtrar variável ou tabela<input id="variavel"></label></div><div id="dicionario"></div><h2>Acesso a avaliações</h2><p>A plataforma analisa lotes fornecidos com autorização, em memória. O retorno contém contagens de aspectos, sem os textos enviados.</p></section>
-</main><footer class="wrap">BioDessert-DataHub · Projeto de estágio</footer></body></html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153b31">
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAbUlEQVR4nGMQtTb8T0vMMLwtmHOkFgNTxQJsBpNrEYYFxBhOikUUW0DIEgZKDSdkCdUswGUJVS3AZsnQswDdEqqkIrpbgGwJ2Tl5cFtAzTxBcmlKVQuoUTYRVeHQ3AJSLMKbkymxCJfaoV/pAwDm+cMJPIl8swAAAABJRU5ErkJggg==">
+  <title>BioDessert-DataHub | Frente C</title>
+  <link rel="stylesheet" href="/static/style.css?v=5">
+  <script defer src="/static/site.js?v=5"></script>
+</head>
+<body>
+  <a class="skip" href="#conteudo">Ir para o conteúdo</a>
+  <aside class="sidebar">
+    <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true"></span><span>BioDessert<span class="brand-secondary">DataHub</span></span></a>
+    <p class="project">SymBio Plus <span>Frente C</span></p>
+    <nav id="navegacao" aria-label="Navegação principal">
+      <a href="#inicio">Início</a>
+      <a href="#mercado">Consumo e mercado</a>
+      <a href="#preferencias">Preferências dos consumidores</a>
+      <a href="#comportamento">Comportamento e percepções</a>
+      <a href="#oportunidades" data-local hidden>Oportunidades de desenvolvimento</a>
+      <a href="#dados">Dados e metodologia</a>
+    </nav>
+    <div class="sidebar-foot"><a href="/docs">Swagger</a><span id="modo" role="status">Verificando acesso</span></div>
+  </aside>
+  <main id="conteudo" tabindex="-1">
+    <section class="page" id="inicio">
+      <header class="hero">
+        <p class="eyebrow">SymBio Plus · Frente C</p>
+        <h1>Consumo e mercado de lácteos</h1>
+        <p>Indicadores de aquisição e evidências sobre escolhas de consumidores para orientar o desenvolvimento de sobremesas lácteas funcionais.</p>
+        <div class="actions"><a class="button primary" href="#mercado">Explorar mercado</a><a class="button secondary" href="#preferencias">Consultar preferências</a></div>
+      </header>
+      <div id="visao" class="page-flow" aria-live="polite"></div>
+    </section>
+    <section class="page" id="mercado" hidden>
+      <header class="page-heading"><p class="eyebrow">POF · IBGE</p><h1>Consumo e mercado</h1><p>Compare o valor de aquisição e a ocorrência observada nas unidades de consumo (UCs).</p></header>
+      <div id="mercado-publico" aria-live="polite"></div>
+      <div data-local hidden class="page-flow">
+        <form id="filtros" class="surface" aria-label="Filtros de mercado">
+          <div class="section-title"><h2>Filtros de mercado</h2><span class="tag">Recorte conservador</span></div>
+          <div class="filter-grid">
+            <label>Categoria<select name="categoria"></select></label>
+            <label>Grande Região<select name="regiao"></select></label>
+            <label>UF<select name="uf"></select></label>
+            <label>Situação domiciliar<select name="situacao"></select></label>
+            <label>Faixa de renda<select name="faixa"></select></label>
+            <label>Forma de aquisição<select name="forma"></select></label>
+            <label>Instrumento<select name="modulo"></select></label>
+            <label>Contexto<select name="contexto"><option value="">Todos</option><option>Alimentação no domicílio</option><option>Alimentação fora do domicílio</option></select></label>
+            <label>Código oficial <input name="codigo_produto" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" title="Use oito dígitos, inclusive zeros à esquerda"></label>
+          </div>
+          <div class="actions"><button class="primary">Aplicar filtros</button><button type="reset" class="secondary">Limpar seleção</button></div>
+          <p id="filtros-ativos" class="muted" role="status"></p>
+          <div id="opcoes-estado" aria-live="polite"></div>
+        </form>
+        <div id="resumo-mercado" aria-live="polite"></div>
+        <section class="surface">
+          <div class="section-title"><h2>Comparar grupos</h2><div class="filter-inline">
+            <label>Dimensão<select id="dimensao-mercado">
+              <option value="categorias">Categorias</option><option value="monetariedade">Monetariedade</option><option value="regiao">Grandes Regiões</option><option value="uf">Unidades da Federação</option><option value="situacao">Urbano e rural</option><option value="faixa">Faixas de renda</option><option value="contexto">Contexto da alimentação</option><option value="modulo">Instrumento de coleta</option><option value="forma">Forma de aquisição</option><option value="produtos">Produtos e códigos</option>
+            </select></label>
+            <label>Medida<select id="medida-mercado">
+              <option value="valor_medio_mensal_aquisicao_por_uc_rs">Valor mensal por UC</option><option value="desembolso_medio_mensal_por_uc_rs">Desembolso mensal por UC</option><option value="valor_mensal_expandido_rs">Valor mensal expandido</option><option value="proporcao_ponderada_ucs_com_registro">Ocorrência ponderada</option><option value="registros_amostrais">Registros na amostra</option>
+            </select></label>
+          </div></div>
+          <details class="disclosure">
+            <summary title="Explica o domínio, a ocorrência e a precisão">Como ler a comparação</summary>
+            <p class="muted">A unidade de consumo (UC) corresponde ao grupo de moradores que compartilha despesas. O domínio inclui todas as UCs elegíveis pelos filtros geográficos e de renda. A ocorrência ponderada é a proporção de UCs com registro nesse domínio. As estimativas são pontuais, com precisão ainda não determinada.</p>
+          </details>
+          <div id="comparacao" aria-live="polite"></div>
+        </section>
+        <div id="perfil-mercado" aria-live="polite"></div>
+        <details class="surface disclosure" id="detalhe-conservador"><summary>Registros do recorte conservador</summary><div id="registros-conservador" aria-live="polite"></div></details>
+        <details class="surface disclosure" id="detalhe-incerto"><summary>Registros de classificação incerta</summary><p>Pudins e sobremesas genéricas ficam separados do recorte conservador. A base láctea pode não ser identificável no código oficial.</p><div id="registros-incerto" aria-live="polite"></div></details>
+      </div>
+    </section>
+    <section class="page" id="preferencias" hidden>
+      <header class="page-heading"><p class="eyebrow">Freire et al. · Iogurte funcional</p><h1>Preferências dos consumidores</h1><p>Sabores, ingredientes e características sensoriais para investigar em sobremesas.</p></header>
+      <div id="preferencias-corpo" class="page-flow"></div>
+    </section>
+    <section class="page" id="comportamento" hidden>
+      <header class="page-heading"><p class="eyebrow">Freire et al. · Iogurte funcional</p><h1>Comportamento e percepções</h1><p>Explore o que os participantes declararam e as associações identificadas no corpus textual.</p></header>
+      <div id="comportamento-corpo" class="page-flow"></div>
+      <details id="avaliacoes" data-local hidden class="surface disclosure supplemental"><summary>Ferramenta complementar de análise de avaliações</summary>
+        <p>Conta avaliações com menções e ocorrências lexicais em um lote informado. A saída descreve o lote e não integra as evidências científicas disponíveis.</p>
+        <form id="reviews"><label>Uma avaliação por linha<textarea name="textos" rows="5" required></textarea></label><label class="check"><input type="checkbox" name="autorizacao" required>Confirmo a autorização de uso e a desidentificação do material.</label><button class="primary">Analisar lote</button></form>
+        <div id="resultado" aria-live="polite"></div>
+      </details>
+    </section>
+    <section class="page" id="oportunidades" hidden>
+      <header class="page-heading"><p class="eyebrow">Desenvolvimento de produto</p><h1>Oportunidades de desenvolvimento</h1><p>Hipóteses para testar, com suas evidências de origem e os dados necessários para validação.</p></header>
+      <div id="oportunidades-corpo" class="page-flow"></div>
+    </section>
+    <section class="page" id="dados" hidden>
+      <header class="page-heading"><p class="eyebrow">Transparência</p><h1>Dados e metodologia</h1><p>Consulte as fontes, os campos originais e os critérios de interpretação.</p></header>
+      <div class="tabs" id="dados-abas" role="group" aria-label="Seções de dados">
+        <button type="button" data-tab="fontes" aria-pressed="true">Fontes</button><button type="button" data-tab="dicionario" aria-pressed="false">Dicionário</button><button type="button" data-tab="derivados" data-local hidden aria-pressed="false">Indicadores derivados</button><button type="button" data-tab="qualidade" aria-pressed="false">Qualidade</button><button type="button" data-tab="limites" aria-pressed="false">Limitações</button><button type="button" data-tab="api" aria-pressed="false">API</button>
+      </div>
+      <div id="dados-corpo" class="page-flow" aria-live="polite"></div>
+    </section>
+    <footer>BioDessert-DataHub <span>SymBio Plus · Consumo e Mercado</span></footer>
+  </main>
+</body>
+</html>

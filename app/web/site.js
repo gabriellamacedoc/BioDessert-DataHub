@@ -1,286 +1,672 @@
 "use strict";
 
 const $ = id => document.getElementById(id);
-const esc = value => String(value ?? "—").replace(/[&<>"']/g, char =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-const title = value => value.replaceAll("_", " ");
-const table = (headers, rows) => rows.length
-  ? `<div class="scroll" tabindex="0"><table><thead><tr>${headers.map(h => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(value => `<td>${esc(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
-  : "<p>Nenhum resultado.</p>";
-const detail = row => `<details><summary>Ver campos</summary>${table(["Campo", "Valor"], Object.entries(row).map(([key, value]) => [title(key), typeof value === "object" && value !== null ? JSON.stringify(value) : value]))}</details>`;
+const escape = value => String(value ?? "").replace(/[&<>"']/g, ch => (
+  {"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[ch]
+));
+const number = new Intl.NumberFormat("pt-BR", {maximumFractionDigits: 2});
+const money = new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"});
+const percent = new Intl.NumberFormat("pt-BR", {style: "percent", maximumFractionDigits: 2});
+const n = v => v == null ? "—" : number.format(v);
+const rs = v => v == null ? "—" : money.format(v);
+const pct = v => v == null ? "—" : percent.format(v);
+const noData = "Nenhum registro para a seleção.";
+const normalize = v => String(v ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const readable = v => String(v ?? "").replaceAll("_", " ");
+const surface = (title, html, note = "") => `<section class="surface"><h2>${escape(title)}</h2>${note ? `<p class="note">${escape(note)}</p>` : ""}${html}</section>`;
+const empty = (msg = noData) => `<p class="status">${escape(msg)}</p>`;
+const fields = pairs => `<dl class="field-list">${pairs.map(([key,value]) =>
+  `<dt>${escape(key)}</dt><dd>${escape(value ?? "Indisponível")}</dd>`).join("")}</dl>`;
 
-async function api(url, options) {
-  const response = await fetch(url, options);
-  const data = await response.json();
-  if (!response.ok) throw Error(typeof data.detail === "string" ? data.detail : "Confira os campos informados.");
-  return data;
-}
-
-async function display(id, load) {
-  $(id).textContent = "Carregando…";
-  try {
-    $(id).innerHTML = await load();
-  } catch (error) {
-    $(id).innerHTML = `<p class="error">${esc(error.message)}</p>`;
+async function api(path, options) {
+  let response;
+  try { response = await fetch(path, options); }
+  catch { throw Error("Falha de conexão. Verifique se o servidor está ativo."); }
+  if (!response.ok) {
+    if (response.status === 503) throw Error("A fonte está temporariamente indisponível.");
+    if (response.status === 422) throw Error("Confira os filtros ou os dados informados.");
+    throw Error("A consulta não pôde ser concluída.");
   }
+  return response.json();
+}
+const requests = new Map();
+function cached(path) {
+  if (!requests.has(path)) requests.set(path, api(path).catch(error => { requests.delete(path); throw error; }));
+  return requests.get(path);
 }
 
-function bars(rows, max) {
-  return rows.map(([name, value, label]) =>
-    `<div class="bar"><span>${esc(name)}</span><progress aria-label="${esc(name)}" value="${esc(value)}" max="${esc(max)}"></progress><strong>${esc(label ?? value)}</strong></div>`).join("");
-}
-
-const filtros = $("filtros");
-const contagem = new Intl.NumberFormat("pt-BR");
-const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const numero = value => value == null ? "—" : contagem.format(value);
-const moeda = value => value == null ? "—" : reais.format(value);
-const tamanhoPagina = 20;
-let modo;
-let opcoes;
-let painel;
-let consulta = new URLSearchParams();
-let offset = 0;
-let buscaPainel = 0;
-let buscaRegistros = 0;
-
-function preencher(select, valores) {
-  select.replaceChildren(new Option("Todos", ""), ...valores.map(([id, nome]) => new Option(nome, id)));
-}
-
-function estados() {
-  const regiao = filtros.elements.regiao.value;
-  const ufs = regiao ? opcoes.regioes[regiao] : Object.assign({}, ...Object.values(opcoes.regioes));
-  const anterior = filtros.elements.uf.value;
-  preencher(filtros.elements.uf, Object.entries(ufs));
-  if (anterior in ufs) filtros.elements.uf.value = anterior;
-}
-
-async function carregarMercado() {
+const loads = new WeakMap();
+async function load(target, work, renderDone) {
+  const token = Symbol();
+  loads.set(target, token);
+  target.setAttribute("aria-busy", "true");
+  target.innerHTML = '<p class="status" role="status">Carregando…</p>';
   try {
-    opcoes ??= await api("/pof/opcoes");
-    const e = filtros.elements;
-    preencher(e.categoria, opcoes.categorias.map(c => [c, c]));
-    preencher(e.regiao, Object.keys(opcoes.regioes).map(r => [r, r]));
-    preencher(e.situacao, Object.entries(opcoes.situacoes));
-    preencher(e.faixa, opcoes.faixas.map(f => [f.codigo, f.descricao]));
-    preencher(e.forma, opcoes.formas.map(f => [f.codigo, f.descricao]));
-    preencher(e.modulo, Object.entries(opcoes.modulos));
-    estados();
-    await atualizar();
-  } catch (error) {
-    $("indicadores").textContent = error.message;
-  }
-}
-
-function rotulo(dim, valor) {
-  const ufs = Object.assign({}, ...Object.values(opcoes.regioes));
-  const nomes = {
-    geografia: ufs[valor],
-    "situacao-domiciliar": opcoes.situacoes[valor],
-    "faixas-renda": opcoes.faixas.find(f => f.codigo === valor)?.descricao,
-    "formas-aquisicao": opcoes.formas.find(f => f.codigo === valor)?.descricao
-  };
-  return nomes[dim] ?? valor;
-}
-
-function grafico() {
-  if (!painel) return;
-  const dim = $("dimensao").value;
-  const medida = $("medida").value;
-  const linhas = painel[dim].slice().sort((a, b) => (b[medida] ?? 0) - (a[medida] ?? 0));
-  const formatar = medida === "registros_amostrais" ? numero : moeda;
-  const max = Math.max(1, ...linhas.map(linha => linha[medida] ?? 0));
-  $("grafico").innerHTML = bars(linhas.map(linha => [rotulo(dim, linha.grupo), linha[medida], formatar(linha[medida])]), max)
-    + table(["Grupo", "Registros na amostra", "UCs com registro", "UCs na amostra do domínio",
-      "Despesa mensal total ponderada", "Despesa mensal média ponderada por UC"],
-      linhas.map(linha => [rotulo(dim, linha.grupo), numero(linha.registros_amostrais),
-        numero(linha.ucs_com_registro), numero(linha.ucs_amostrais_dominio),
-        moeda(linha.despesa_mensal_expandida_rs), moeda(linha.despesa_media_mensal_por_uc_rs)]));
-}
-
-async function registros() {
-  const atual = ++buscaRegistros;
-  const recorte = $("recorte").value;
-  const params = new URLSearchParams(consulta);
-  if (recorte === "classificacao-incerta") params.delete("categoria");
-  params.set("offset", offset);
-  params.set("limite", tamanhoPagina);
-  $("anterior").disabled = $("proximo").disabled = true;
-  $("aquisicoes").textContent = "Carregando…";
-  try {
-    const resposta = await api("/pof/" + recorte + "?" + params);
-    if (atual !== buscaRegistros) return;
-    const nota = recorte === "classificacao-incerta" ? "<p>Este recorte ignora o filtro de categoria e fica fora dos indicadores principais.</p>" : "";
-    $("aquisicoes").innerHTML = nota + `<p>Mostrando ${numero(resposta.dados.length)} de ${numero(resposta.total)} registros (${numero(offset)} anteriores).</p>`
-      + table(["Código", "Produto", "UF", "Contexto", "Forma", "Valor corrente", "Valor deflacionado"],
-        resposta.dados.map(r => [r.v9001, r.produto, rotulo("geografia", r.uf),
-          r.contexto, r.forma, moeda(r.valor_corrente), moeda(r.valor_deflacionado)]));
-    $("anterior").disabled = offset === 0;
-    $("proximo").disabled = offset + tamanhoPagina >= resposta.total;
-  } catch (error) {
-    if (atual === buscaRegistros) $("aquisicoes").textContent = error.message;
-  }
-}
-
-async function atualizar() {
-  const atual = ++buscaPainel;
-  consulta = new URLSearchParams([...new FormData(filtros)].filter(([, valor]) => valor));
-  offset = 0;
-  $("indicadores").textContent = "Carregando…";
-  const lista = registros();
-  try {
-    const resposta = await api("/pof/painel?" + consulta);
-    if (atual !== buscaPainel) return;
-    painel = resposta.dados;
-    const total = painel.indicadores[0];
-    $("indicadores").innerHTML = total ? table(
-      ["Registros na amostra", "UCs com registro", "Despesa mensal média ponderada por UC"],
-      [[numero(total.registros_amostrais), numero(total.ucs_com_registro),
-        moeda(total.despesa_media_mensal_por_uc_rs)]]
-    ) + `<p>${esc(resposta.metodologia.despesa)}</p><p>${esc(resposta.metodologia.formas)} ${esc(resposta.metodologia.limites)}</p>` : "<p>Nenhum registro para os filtros aplicados.</p>";
-    const p = painel.perfil;
-    $("perfil-pof").innerHTML = table(["Medida", "Valor"], [
-      ["UCs com registro", numero(p.unidades_com_registro)],
-      ["Moradores vinculados às UCs", numero(p.moradores_vinculados_as_ucs)],
-      ["Média de moradores por UC", numero(p.media_amostral_moradores_por_uc)],
-      ["UCs com menores de 18 anos identificados", numero(p.ucs_com_menores_identificados)],
-      ["Renda bruta mensal média por UC", moeda(p.media_amostral_renda_mensal_uc_rs)],
-      ["UCs com renda disponível", numero(p.ucs_com_renda_disponivel)]
-    ]);
-    grafico();
-  } catch (error) {
-    if (atual === buscaPainel) {
-      painel = undefined;
-      $("indicadores").textContent = error.message;
-      $("perfil-pof").replaceChildren();
-      $("grafico").replaceChildren();
+    const html = await work();
+    if (loads.get(target) === token) {
+      target.innerHTML = html;
+      renderDone?.();
     }
-  }
-  await lista;
-}
-
-filtros.elements.regiao.onchange = estados;
-filtros.onsubmit = event => { event.preventDefault(); atualizar(); };
-filtros.onreset = () => setTimeout(() => { estados(); atualizar(); }, 0);
-$("dimensao").onchange = $("medida").onchange = grafico;
-$("recorte").onchange = () => { offset = 0; registros(); };
-$("anterior").onclick = () => { offset -= tamanhoPagina; registros(); };
-$("proximo").onclick = () => { offset += tamanhoPagina; registros(); };
-
-const themes = {
-  estudos_cientificos: ["Estudo e amostra", "Contexto, metodologia e participantes."],
-  perfil_demografico: ["Perfil dos participantes", "Composição da amostra estudada."],
-  habitos_consumo: ["Hábitos de consumo", "Hábitos declarados, como frequência. O estudo informa 107 participantes que consomem mais de três vezes por semana em um trecho e 31 em outro. As duas extrações estão disponíveis abaixo."],
-  preferencias_sabores: ["Sabores mencionados", "Morango e frutas vermelhas aparecem com 50 e 42 menções. Esses sabores podem ser priorizados para investigação de formulações."],
-  ingredientes_funcionais_preferidos: ["Ingredientes funcionais", "Probióticos receberam 75 menções. Esse resultado ajuda a escolher hipóteses para testar, junto com estabilidade e aceitação sensorial."],
-  motivacoes_consumo: ["Motivações", "Saúde intestinal, digestão e praticidade aparecem entre as razões registradas."],
-  barreiras_consumo: ["Barreiras", "Preço, sabor e disponibilidade aparecem entre as barreiras registradas."],
-  classes_tematicas: ["Classes temáticas", "Temas de análise do corpus e características valorizadas. Percentuais do corpus têm unidade própria."],
-  evidencias_qualitativas: ["Aspectos qualitativos", "Contexto e atributos que podem orientar hipóteses de formulação."],
-  limitacoes_estudos: ["Limitações do estudo", "Restrições de interpretação e notas sobre o acesso aos resultados."]
-};
-let study;
-Object.entries(themes).forEach(([key, values]) => $("tema").add(new Option(values[0], key)));
-$("tema").value = "perfil_demografico";
-async function preferences() {
-  display("freire", async () => {
-    study ??= await api("/preferencias");
-    const key = $("tema").value;
-    const rows = study.tabelas[key];
-    const heading = `<p>${esc(themes[key][1])} ${rows.length} registros neste tema. O acervo tem ${study.registros} registros em dez tabelas.</p>`;
-    if (key === "estudos_cientificos") {
-      return heading + table(["Campo", "Valor"], rows.flatMap(row =>
-        Object.entries(row).map(([name, value]) => [title(name), value])));
+  } catch (error) {
+    if (loads.get(target) === token) {
+      target.innerHTML = `<p class="error" role="alert">${escape(error.message)}</p><button type="button">Tentar novamente</button>`;
+      target.querySelector("button").onclick = () => load(target, work, renderDone);
     }
-    const confirmed = rows.filter(row => row.status_validacao === "Conferido no PDF" && Number.isFinite(row.frequencia_absoluta));
-    const units = new Set(confirmed.map(row => row.unidade));
-    const chart = confirmed.length > 1 && units.size === 1 ? bars(confirmed.slice(0,10).map(row => [row.variavel, row.frequencia_absoluta]), Math.max(1, ...confirmed.map(row => row.frequencia_absoluta))) : "";
-    const results = table(
-      ["Resultado", "Frequência", "Percentual (%)", "Unidade", "Denominador"],
-      rows.map(row => [row.variavel || row.descricao || row.categoria,
-        row.frequencia_absoluta, row.percentual, row.unidade, row.denominador])
-    );
-    return heading + chart + results + rows.map(row => `<details><summary>${esc(row.variavel || row.descricao || row.categoria)} · ${esc(row.status_validacao)}</summary>${table(["Campo", "Valor"], Object.entries(row).map(([name, value]) => [title(name), value]))}</details>`).join("");
-  });
+  } finally {
+    if (loads.get(target) === token) target.removeAttribute("aria-busy");
+  }
 }
-$("tema").onchange = preferences;
 
-$("reviews").onsubmit = event => {
-  event.preventDefault();
-  const form = new FormData(event.currentTarget);
-  const button = event.currentTarget.querySelector("button");
-  button.disabled = true;
-  display("resultado", async () => {
-    const data = await api("/avaliacoes", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
-      autorizacao: form.has("autorizacao"), natureza: "autorizado",
-      textos: form.get("textos").split(/\r?\n/).map(text => text.trim()).filter(Boolean)
-    })});
-    return table(["Aspecto", "Avaliações com menção", "Ocorrências", "Total do lote"], data.dados.map(item => [title(item.aspecto), item.avaliacoes_com_mencao, item.ocorrencias_lexicais, item.denominador]));
-  }).finally(() => { button.disabled = false; });
+function table(headers, rows, sortable = false) {
+  if (!rows.length) return empty();
+  return `<div class="table-wrap" tabindex="0" role="region" aria-label="Tabela de resultados"><table><thead><tr>${headers.map((h,i) =>
+    `<th scope="col">${sortable ? `<button type="button" data-sort="${i}" title="Ordenar por ${escape(h)}">${escape(h)}</button>` : escape(h)}</th>`
+  ).join("")}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(cell => {
+    const value = Array.isArray(cell) ? cell : [cell, cell];
+    return `<td data-value="${escape(value[0])}">${escape(value[1] ?? "—")}</td>`;
+  }).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+function bars(rows, title) {
+  const available = rows.filter(row => Number.isFinite(row.value));
+  if (!available.length) return empty("Nenhum valor disponível para o gráfico.");
+  const max = Math.max(...available.map(row => row.value), 1e-9);
+  return `<ul class="bar-chart" aria-label="${escape(title)}">${available.map(row => `<li class="${row.approx ? "approx" : ""}">
+    <span>${escape(row.label)}</span><span class="bar-track" aria-hidden="true"><span style="--width:${Math.max(0, row.value / max * 100).toFixed(2)}%"></span></span><strong>${escape(row.display)}</strong></li>`).join("")}</ul>`;
+}
+
+function card(title, value, description) {
+  return `<article class="card"><span>${escape(title)}</span><strong>${escape(value)}</strong><p>${escape(description)}</p></article>`;
+}
+
+let mode = "publico";
+const pages = {
+  inicio: home, mercado: market, preferencias: preferences, comportamento: behavior,
+  oportunidades: opportunities, dados: () => dataTab("fontes"),
 };
-
-let sources;
-function dictionary() {
-  if (!sources) return;
-  const term = $("variavel").value.trim().toLocaleLowerCase("pt-BR");
-  const rows = sources.variaveis.filter(item => item.base === $("base").value && (item.nome + " " + item.tabela).toLocaleLowerCase("pt-BR").includes(term));
-  $("dicionario").innerHTML = `<p>${rows.length} variáveis encontradas.</p>` + table(["Tabela", "Variável", "Significado", "Unidade", "Preenchidos", "Ausentes"], rows.map(item => [item.tabela, item.nome, item.descricao, item.unidade, item.validos, item.ausentes]));
-}
-$("base").onchange = $("variavel").oninput = dictionary;
-
-const visited = new Set();
-async function carregarPublicacao() {
-  await display("publicacao-pof", async () => {
-    const resultado = await api("/pof/publico");
-    const metodo = resultado.metodologia;
-    return "<h2>Indicadores nacionais por categoria</h2>"
-      + `<p>${esc(metodo.abrangencia)} ${esc(metodo.arredondamento)}</p>`
-      + "<p>São estimativas pontuais sem intervalos de confiança. As unidades de consumo representam famílias da amostra. As linhas do levantamento descrevem aquisições e despesas.</p>"
-      + bars(resultado.categorias.map(c => [c.categoria, c.registros_amostrais_aproximados,
-        numero(c.registros_amostrais_aproximados)]), Math.max(1, ...resultado.categorias.map(c => c.registros_amostrais_aproximados)))
-      + table(["Categoria", "Registros aproximados na amostra", "Despesa mensal média aproximada por UC"],
-        resultado.categorias.map(c => [c.categoria, numero(c.registros_amostrais_aproximados),
-          moeda(c.despesa_media_mensal_por_uc_rs_aproximada)]));
-  });
-}
+const loaded = new Set();
 
 function navigate() {
-  const secoes = ["inicio", "mercado", "preferencias", "dados"];
-  if (modo === "local") secoes.push("avaliacoes");
-  const id = secoes.includes(location.hash.slice(1)) ? location.hash.slice(1) : "inicio";
-  document.querySelectorAll("main > section").forEach(section => { section.hidden = section.id !== id; });
-  document.querySelectorAll("nav a").forEach(link => {
-    if (link.hash === "#" + id) link.setAttribute("aria-current", "page");
+  const hash = location.hash.slice(1);
+  if (hash === "conteudo") return;
+  const page = hash === "avaliacoes" && mode === "local" ? "comportamento" :
+    Object.hasOwn(pages, hash) && (hash !== "oportunidades" || mode === "local") ? hash : "inicio";
+  document.querySelectorAll(".page").forEach(section => { section.hidden = section.id !== page; });
+  document.querySelectorAll("#navegacao a").forEach(link => {
+    if (link.hash === "#" + page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  if (visited.has(id)) return;
-  visited.add(id);
-  if (id === "mercado") {
-    if (modo === "local") carregarMercado();
-    else carregarPublicacao();
+  if (!loaded.has(page)) { loaded.add(page); pages[page](); }
+  if (hash === "avaliacoes" && mode === "local") $("avaliacoes").open = true;
+  $("conteudo").focus({preventScroll: true});
+  window.scrollTo(0, 0);
+}
+
+const publicMarket = () => cached("/pof/publico");
+const legacyFreire = () => cached("/preferencias");
+const byValue = (...fields) => (a, b) => {
+  const value = row => fields.map(field => row[field]).find(Number.isFinite) ?? -Infinity;
+  return value(b) - value(a);
+};
+
+function home() {
+  const target = $("visao");
+  if (mode === "local") {
+    load(target, async () => {
+      const result = await api("/frente-c/visao-geral");
+      return result.secoes.map(section => {
+        const source = result.fontes.find(f => f.id === section.fonte);
+        const values = section.cartoes.map(c => {
+          let value = c.unidade.startsWith("R$") ? rs(c.resultado) : c.unidade.startsWith("fração") ?
+            pct(c.resultado) : `${n(c.resultado)} ${c.unidade}`;
+          if (c.estado_resultado === "aproximado") value = "≈ " + value;
+          return card(c.titulo, value, (c.unidade === "R$/UC/mês" ? "Reais por UC/mês. " : "") + c.limitacao);
+        });
+        const links = {contexto_economico:"mercado", sabores:"preferencias", ingredientes_funcionais:"preferencias",
+          motivacoes:"comportamento", barreiras:"comportamento", percepcoes:"comportamento"};
+        return surface(section.titulo, values.length ?
+          `<div class="metrics">${values.join("")}</div><p class="muted">Fonte: ${escape(source.nome)} · ${escape(source.periodo_referencia)}</p>
+          <a href="#${links[section.tema]}">Ver análise completa</a>` :
+          empty(section.estado === "indisponivel" ? "Fonte indisponível neste momento." : noData),
+          section.tema === "contexto_economico" ? "Estimativas pontuais com precisão ainda não determinada." : "");
+      }).join("");
+    });
+    return;
   }
-  if (id === "preferencias") preferences();
-  if (id === "dados") display("fontes", async () => {
-    sources ??= await api("/fontes");
-    dictionary();
-    return sources.bases.map(base => `<article class="panel"><h2>${esc(base.nome)}</h2><p>${esc(base.metodo)} ${esc(base.limite)}</p><p>${esc(base.contribuicao)}</p><a href="${esc(base.referencia)}">Consultar fonte original</a></article>`).join("");
+  const targets = [
+    ["Aquisição no Brasil", async () => {
+      const data = await publicMarket();
+      const campo = "despesa_media_mensal_por_uc_rs_aproximada";
+      const rows = data.categorias.slice().sort(byValue(campo)).slice(0, 3);
+      return `<div class="metrics">${rows.map(row => card(row.categoria, "≈ " + rs(row[campo]), "Por UC/mês · POF/IBGE")).join("")}</div>
+        <p class="note">Valores arredondados da publicação nacional. A precisão estatística ainda não foi determinada.</p>`;
+    }],
+    ["Sabores e ingredientes", async () => {
+      const {tabelas} = await legacyFreire();
+      const rows = [tabelas.preferencias_sabores, tabelas.ingredientes_funcionais_preferidos].flatMap(items =>
+        items.filter(row => row.frequencia_absoluta != null).slice().sort(byValue("frequencia_absoluta")).slice(0, 2));
+      return `<div class="metrics">${rows.map(row => card(row.variavel, n(row.frequencia_absoluta) + " " + row.unidade, "Freire et al. · resultados agregados")).join("")}</div>
+        <p class="note">As contagens não são percentuais de participantes e descrevem o estudo sobre iogurte funcional.</p>`;
+    }],
+  ];
+  mountSections(target, targets);
+}
+
+function mountSections(target, sections) {
+  loads.delete(target);
+  target.removeAttribute("aria-busy");
+  target.innerHTML = sections.map(([title], index) => surface(title, `<div data-section="${index}" aria-live="polite"></div>`)).join("");
+  sections.forEach(([, render], index) => load(target.querySelector(`[data-section="${index}"]`), render));
+}
+
+const marketForm = $("filtros");
+const state = { options: null, selection: new URLSearchParams(), offsets: {conservador: 0, incerto: 0} };
+const PAGE_SIZE = 20;
+
+function optionList(element, options) {
+  const selected = element.value;
+  element.replaceChildren(new Option("Todos", ""), ...options.map(([value, label]) => new Option(label, value)));
+  if (options.some(([value]) => value === selected)) element.value = selected;
+}
+
+function regions() {
+  if (!state.options) return;
+  const selected = marketForm.elements.regiao.value;
+  const list = selected ? state.options.regioes[selected] : Object.assign({}, ...Object.values(state.options.regioes));
+  optionList(marketForm.elements.uf, Object.entries(list));
+}
+
+function market() {
+  if (mode === "publico") {
+    load($("mercado-publico"), async () => {
+      const data = await publicMarket();
+      const rows = data.categorias.slice().sort(byValue("despesa_media_mensal_por_uc_rs_aproximada"));
+      return surface("Valores de aquisição por categoria", bars(rows.map(row => ({
+        label: row.categoria, value: row.despesa_media_mensal_por_uc_rs_aproximada,
+        display: "≈ " + rs(row.despesa_media_mensal_por_uc_rs_aproximada),
+      })), "Valor médio aproximado mensal por UC") + table(["Categoria", "Valor médio mensal por UC",
+        "Registros amostrais aproximados"], rows.map(row => [row.categoria,
+        [row.despesa_media_mensal_por_uc_rs_aproximada, "≈ " + rs(row.despesa_media_mensal_por_uc_rs_aproximada)],
+        [row.registros_amostrais_aproximados, "≈ " + n(row.registros_amostrais_aproximados)]]), true),
+      "Brasil · publicação fixa e arredondada. Estimativas pontuais com precisão não determinada.");
+    });
+    return;
+  }
+  load($("opcoes-estado"), async () => {
+    const data = await api("/pof/opcoes");
+    state.options = data;
+    const inputs = marketForm.elements;
+    optionList(inputs.categoria, data.categorias.map(name => [name, name]));
+    optionList(inputs.regiao, Object.keys(data.regioes).map(name => [name, name]));
+    optionList(inputs.situacao, Object.entries(data.situacoes));
+    optionList(inputs.faixa, data.faixas.map(row => [row.codigo, row.descricao]));
+    optionList(inputs.forma, data.formas.map(row => [String(row.codigo), row.descricao]));
+    optionList(inputs.modulo, Object.entries(data.modulos));
+    regions();
+    return "";
+  });
+  refreshMarket();
+}
+
+function params(extra = {}) {
+  const result = new URLSearchParams(state.selection);
+  Object.entries(extra).forEach(([key, value]) => result.set(key, value));
+  return result.toString();
+}
+const analytica = (route, extra) => api("/pof/analitica/" + route + "?" + params(extra));
+
+function refreshMarket() {
+  publishFilters();
+  load($("resumo-mercado"), async () => {
+    const {dados: [row]} = await analytica("resumo-economico");
+    const note = !row.registros_amostrais ? empty(row.ucs_amostrais_dominio ? noData : "Nenhuma UC pertence ao domínio selecionado.") : "";
+    return surface("Resumo econômico", note + `<div class="metrics">${[
+      card("Valor médio de aquisição", rs(row.valor_medio_mensal_aquisicao_por_uc_rs), "Por UC/mês · todas as formas selecionadas"),
+      card("Desembolso monetário", rs(row.desembolso_medio_mensal_por_uc_rs), "Por UC/mês · formas monetárias"),
+      card("Valor mensal expandido", rs(row.valor_mensal_expandido_rs), "Estimativa para todo o domínio"),
+      card("Ocorrência ponderada", pct(row.proporcao_ponderada_ucs_com_registro), `${n(row.ucs_distintas_com_registro)} UCs amostrais com registro`),
+    ].join("")}</div><p class="muted">Denominador: ${n(row.ucs_amostrais_dominio)} UCs na amostra, inclusive sem registro. Soma dos pesos: ${n(row.ucs_ponderadas_dominio)}.</p>`,
+    "POF/IBGE · estimativas pontuais, precisão não determinada. Aquisição não mede ingestão, preferência ou faturamento.");
+  });
+  compare();
+  load($("perfil-mercado"), async () => {
+    const data = await analytica("perfil-socioeconomico");
+    return surface("Perfil amostral das unidades de consumo", table(
+      ["Grupo","UCs","Moradores vinculados","Moradores por UC vinculada","UCs com idades completas","UCs com menores entre idades completas"],
+      data.composicao_amostral.map(r => [r.grupo === "dominio" ? "Domínio" : "Com registro",
+        [r.ucs, n(r.ucs)], [r.moradores_vinculados, n(r.moradores_vinculados)],
+        [r.media_amostral_moradores_por_uc_vinculada, n(r.media_amostral_moradores_por_uc_vinculada)],
+        [r.ucs_com_idades_completas, n(r.ucs_com_idades_completas)],
+        [r.proporcao_amostral_ucs_com_menores_entre_idades_completas, pct(r.proporcao_amostral_ucs_com_menores_entre_idades_completas)]]
+      ), true), data.interpretacao);
+  });
+  for (const kind of ["conservador", "incerto"]) {
+    state.offsets[kind] = 0;
+    if ($("detalhe-" + kind).open) records(kind);
+  }
+}
+
+function publishFilters() {
+  const labels = [...state.selection].map(([key,value]) => {
+    const field = marketForm.elements[key];
+    const name = field.closest("label").firstChild.textContent.trim();
+    return `${name}: ${field.selectedOptions?.[0]?.text || value}`;
+  });
+  $("filtros-ativos").textContent = labels.length ? "Filtros ativos: " + labels.join(" · ") : "Sem filtros · domínio Brasil.";
+}
+
+const measures = {
+  valor_medio_mensal_aquisicao_por_uc_rs: rs, desembolso_medio_mensal_por_uc_rs: rs,
+  valor_mensal_expandido_rs: rs, proporcao_ponderada_ucs_com_registro: pct, registros_amostrais: n,
+};
+function compare() {
+  const dimension = $("dimensao-mercado").value;
+  const measure = $("medida-mercado").value;
+  const route = ["categorias", "monetariedade", "produtos"].includes(dimension) ? dimension :
+    ["regiao", "uf", "situacao"].includes(dimension) ? "geografia" :
+    ["forma", "modulo", "contexto"].includes(dimension) ? "contexto" : "ocorrencia";
+  const extra = route === dimension ? {} : {dimensao: dimension};
+  const format = measures[measure];
+  load($("comparacao"), async () => {
+    const {dados} = await analytica(route, extra);
+    if (!dados.length) return empty();
+    const rows = dados.slice().sort(byValue(measure));
+    const label = row => dimension === "produtos" ? row.rotulo + " · " + row.grupo : row.rotulo;
+    const chart = bars(rows.slice(0, 10).map(row => ({
+      label: label(row), value: row[measure], display: format(row[measure]),
+    })), $("medida-mercado").selectedOptions[0].text);
+    const isCategory = dimension === "categorias";
+    return chart + (rows.length > 10 ? empty("O gráfico apresenta até dez grupos. A tabela contém todos.") : "") +
+      table(["Grupo", "Valor por UC/mês", "Desembolso por UC/mês", "Valor expandido/mês", "Ocorrência ponderada",
+        "Registros", "UCs com registro", "UCs no domínio", ...(isCategory ? ["Participação no recorte"] : [])],
+      rows.map(row => [label(row), [row.valor_medio_mensal_aquisicao_por_uc_rs, rs(row.valor_medio_mensal_aquisicao_por_uc_rs)],
+        [row.desembolso_medio_mensal_por_uc_rs, rs(row.desembolso_medio_mensal_por_uc_rs)],
+        [row.valor_mensal_expandido_rs, rs(row.valor_mensal_expandido_rs)],
+        [row.proporcao_ponderada_ucs_com_registro, pct(row.proporcao_ponderada_ucs_com_registro)],
+        [row.registros_amostrais, n(row.registros_amostrais)], [row.ucs_distintas_com_registro, n(row.ucs_distintas_com_registro)],
+        [row.ucs_amostrais_dominio, n(row.ucs_amostrais_dominio)],
+        ...(isCategory ? [[row.participacao_categoria_no_valor, pct(row.participacao_categoria_no_valor)]] : [])]), true);
   });
 }
-async function iniciar() {
+
+function records(kind) {
+  const offset = state.offsets[kind];
+  const incerto = kind === "incerto";
+  const request = new URLSearchParams(state.selection);
+  const unsupported = ["contexto", "codigo_produto", ...(incerto ? ["categoria"] : [])].filter(key => request.has(key));
+  unsupported.forEach(key => request.delete(key));
+  request.set("limite", PAGE_SIZE);
+  request.set("offset", offset);
+  const target = $("registros-" + kind);
+  load(target, async () => {
+    const {dados, total} = await api(`/pof/${incerto ? "classificacao-incerta" : "aquisicoes"}?${request}`);
+    const note = unsupported.length ? `<p class="note">Filtros de ${escape(unsupported.map(readable).join(", "))} se aplicam aos gráficos do recorte conservador e foram omitidos deste detalhe.</p>` : "";
+    return note + table(["Código","Produto","UF","Forma","Contexto","Valor informado","Valor deflacionado"],
+      dados.map(row => [row.v9001, row.produto, row.uf, row.forma, row.contexto, rs(row.valor_corrente), rs(row.valor_deflacionado)]), true) +
+      `<div class="pager"><button type="button" data-registros="${kind}" data-offset="${offset - PAGE_SIZE}" ${offset === 0 ? "disabled" : ""}>Anterior</button>
+      <span>${total ? `${n(offset + 1)}–${n(offset + dados.length)} de ${n(total)}` : "0 registros"}</span>
+      <button type="button" data-registros="${kind}" data-offset="${offset + PAGE_SIZE}" ${offset + PAGE_SIZE >= total ? "disabled" : ""}>Próxima</button></div>`;
+  });
+}
+
+const validationClass = value => normalize(value).split(" ")[0];
+const badge = value => `<span class="tag ${escape(validationClass(value))}">${escape(value)}</span>`;
+const freireTables = {
+  sabores:"preferencias_sabores", "ingredientes-funcionais":"ingredientes_funcionais_preferidos",
+  motivacoes:"motivacoes_consumo", barreiras:"barreiras_consumo", habitos:"habitos_consumo",
+  "perfil-demografico":"perfil_demografico", "classes-tematicas":"classes_tematicas",
+  limitacoes:"limitacoes_estudos", qualitativas:"evidencias_qualitativas",
+};
+
+async function evidenceList(path) {
+  if (mode === "local") {
+    const response = await cached("/freire/" + path);
+    return response.evidencias;
+  }
+  const {tabelas} = await legacyFreire();
+  const rows = tabelas[freireTables[path.split("?")[0]]] ?? [];
+  return rows.map(row => ({
+    ...row, valor_exato: row.frequencia_absoluta, valor_aproximado: row.frequencia_aproximada,
+    percentual_publicado: row.percentual, unidade_original: row.unidade, margem_editorial: row.incerteza_aproximada,
+    estado_validacao: row.status_validacao, resultado: row.descricao,
+    origem: {pagina:row.pagina, referencia_artigo:row.tabela_figura, metodo_extracao:row.metodo_extracao},
+  }));
+}
+
+function valueLabel(row, kind = "contagem") {
+  if (kind === "percentual") return row.percentual_publicado == null ? "Indisponível" : n(row.percentual_publicado) + "%";
+  if (row.valor_exato != null) return n(row.valor_exato);
+  return row.valor_aproximado == null ? "Indisponível" : "≈ " + n(row.valor_aproximado);
+}
+
+function evidence(row) {
+  const source = row.origem ?? {};
+  const content = fields([
+    ["Estado", row.estado_validacao], ["Frequência", valueLabel(row)], ["Unidade", row.unidade_original],
+    ["Percentual publicado", row.percentual_publicado == null ? null : n(row.percentual_publicado) + "%"],
+    ["Denominador", row.denominador], ["Origem", source.referencia_artigo],
+    ["Página", source.pagina], ["Método", source.metodo_extracao],
+    ...(row.margem_editorial == null ? [] : [["Margem editorial", "±" + n(row.margem_editorial) + " (leitura da figura)"]]),
+    ...(row.aplicacao_frente_c ? [["Aplicação na Frente C", row.aplicacao_frente_c]] : []),
+    ...(row.limitacoes?.length ? [["Limitações", row.limitacoes.join(" ")]] : []),
+    ...(row.observacoes ? [["Observações", row.observacoes]] : []),
+    ...(row.classe?.termos_associados ? [["Termos associados", row.classe.termos_associados]] : []),
+  ]);
+  return `<details class="evidence"><summary>${escape(row.variavel)} · ${badge(row.estado_validacao)}</summary>
+    ${row.resultado ? `<p>${escape(row.resultado)}</p>` : ""}${content}</details>`;
+}
+function evidenceSet(rows) {
+  return rows.length ? rows.map(evidence).join("") : empty();
+}
+function evidenceChart(rows, title, kind = "contagem", showTable = true) {
+  const value = row => kind === "percentual" ? row.percentual_publicado : row.valor_exato ?? row.valor_aproximado;
+  const chartRows = rows.filter(r => r.estado_validacao !== "Conflitante").map(row => ({
+    label: row.variavel, value: value(row), display: valueLabel(row, kind),
+    approx: kind === "contagem" && row.valor_exato == null && row.valor_aproximado != null,
+  }));
+  return bars(chartRows, title) + (showTable ? table(["Resultado", "Medida", "Unidade", "Validação"], rows.map(row => [
+    row.variavel, [value(row), valueLabel(row, kind)], row.unidade_original, row.estado_validacao,
+  ]), true) : "") + evidenceSet(rows);
+}
+const article = '<a href="https://doi.org/10.1016/j.foodres.2025.117874">Consultar o artigo de Freire et al.</a>';
+
+function preferences() {
+  const target = $("preferencias-corpo");
+  mountSections(target, [
+    ["Sabores mais mencionados", async () => {
+      const rows = await evidenceList("sabores?ordem=frequencia_desc");
+      return '<p class="note">Contagens absolutas de menções nos sabores publicados. Denominador indisponível.</p>' +
+        evidenceChart(rows.slice().sort(byValue("valor_exato")), "Menções de sabores") + article;
+    }],
+    ["Ingredientes funcionais", async () =>
+      '<p class="note">As barras marcadas com ≈ são aproximações. Menções não demonstram benefício clínico.</p>' +
+      evidenceChart(await evidenceList("ingredientes-funcionais"), "Menções de ingredientes funcionais")],
+    ["Características sensoriais", async () => {
+      const rows = mode === "local" ?
+        await evidenceList("evidencias?dimensao=caracteristicas_sensoriais") :
+        [...await evidenceList("classes-tematicas"), ...await evidenceList("barreiras")];
+      return '<p class="note">Sabor e consistência aparecem em tipos distintos de evidência. Consulte as fichas para interpretar cada medida.</p>' +
+        evidenceSet(rows.filter(row => /sabor|consistência/i.test(row.variavel)));
+    }],
+  ]);
+}
+
+function conflictTable(rows, heading, pages, labels) {
+  const variables = [...new Set(rows.map(row => row.variavel))];
+  return `<h3>${escape(heading)}</h3>` + table(["Característica", ...labels],
+    variables.map(variable => [variable, ...pages.map((page) => {
+      const row = rows.find(r => r.variavel === variable && r.origem.pagina === page);
+      if (!row) return "Indisponível";
+      const suffix = row.percentual_publicado == null ? "" : ` · ${n(row.percentual_publicado)}%`;
+      return valueLabel(row) + suffix;
+    })]));
+}
+function demographic(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row.categoria)) groups.set(row.categoria, []);
+    groups.get(row.categoria).push(row);
+  }
+  return [...groups].map(([category, group]) => {
+    if (category === "Escolaridade") return conflictTable(group, category, [9,10], ["Texto · p. 9", "Figura 6E · p. 10"]) + evidenceSet(group);
+    return `<h3>${escape(category)}</h3>` + evidenceChart(group, "Participantes: " + category, "contagem", true);
+  }).join("");
+}
+
+function behavior() {
+  mountSections($("comportamento-corpo"), [
+    ["Motivações de consumo", async () => '<p class="note">Menções declaradas. O símbolo ≈ sinaliza valor aproximado.</p>' +
+      evidenceChart((await evidenceList("motivacoes")).slice().sort(byValue("valor_exato","valor_aproximado")), "Menções de motivações")],
+    ["Barreiras de consumo", async () => '<p class="note">Contagens aproximadas quando a fonte é uma figura. Resultados indisponíveis permanecem sem valor.</p>' +
+      evidenceChart(await evidenceList("barreiras"), "Menções de barreiras")],
+    ["Hábitos declarados", async () => {
+      const rows = await evidenceList("habitos");
+      return '<p class="note">As versões da frequência de iogurte divergem. Os valores foram mantidos tal como publicados.</p>' +
+        conflictTable(rows, "Frequência de consumo", [2,9], ["Métodos · p. 2", "Resultados · p. 9 / Fig. 6F"]) + evidenceSet(rows);
+    }],
+    ["Perfil dos participantes", async () => '<p class="note">A amostra por bola de neve descreve o grupo consultado. Os denominadores demográficos nem sempre foram publicados.</p>' +
+      demographic(await evidenceList("perfil-demografico"))],
+    ["Classes temáticas", async () => '<p class="note">Percentuais do corpus textual classificado. Eles não representam proporções de consumidores nem segmentos de mercado.</p>' +
+      evidenceChart(await evidenceList("classes-tematicas"), "Percentual do corpus textual", "percentual")],
+    ["Necessidades e percepções", async () => evidenceSet(mode === "local" ?
+      await evidenceList("evidencias?dimensao=necessidades_e_percepcoes") : await evidenceList("qualitativas"))],
+  ]);
+}
+
+function opportunities() {
+  load($("oportunidades-corpo"), async () => {
+    const result = await api("/freire/aplicacoes");
+    const byId = new Map(result.evidencias.map(row => [row.id, row]));
+    return result.aplicacoes.map(app => surface(app.caracteristica,
+      fields([["Evidência observada", app.resultado_observado], ["Interpretação", app.interpretacao],
+        ["Possível aplicação", app.possivel_aplicacao], ["Hipótese a testar", app.hipotese_a_testar],
+        ["Limitação", app.limitacao], ["Informação para validar", app.informacao_adicional]]) +
+      `<details class="disclosure supplemental"><summary>Consultar evidências de origem</summary>${evidenceSet(app.evidencias.map(id => byId.get(id)).filter(Boolean))}</details>`
+    )).join("");
+  });
+}
+
+const dictionary = {data: null, page:0};
+const priorityLabels = {
+  analitico_prioritario:"Analítico prioritário", complementar:"Complementar", metodologico:"Metodológico", tecnico:"Técnico",
+};
+function dictionaryView(data) {
+  dictionary.data = data;
+  dictionary.page = 0;
+  const counts = data.resumo.por_prioridade;
+  return surface("Dicionário de variáveis", `<p class="muted">${n(data.resumo.campos)} campos originais em ${n(data.resumo.tabelas)} tabelas. Indicadores derivados são apresentados separadamente.</p>
+    <div class="actions"><button type="button" data-prioridade="analitico_prioritario">${n(counts.analitico_prioritario ?? 0)} prioritários</button>
+    <button type="button" data-prioridade="complementar">${n(counts.complementar ?? 0)} complementares</button></div>
+    <form id="catalogo-filtros" class="filter-grid supplemental">
+      <label>Busca por nome<input name="busca" type="search" placeholder="Ex.: valor de aquisição"></label>
+      <label>Base<select name="base"><option value="">Todas</option>${Object.keys(data.resumo.por_base).map(base => `<option value="${escape(base)}">${base === "pof" ? "POF/IBGE" : "Freire et al."}</option>`).join("")}</select></label>
+      <label>Tabela<select name="tabela"></select></label>
+      <label>Dimensão<select name="dimensao"></select></label>
+      <label>Prioridade<select name="prioridade"></select></label>
+    </form><div id="catalogo-resultados" class="supplemental" aria-live="polite"></div>`);
+}
+function dictionaryInit() {
+  const form = $("catalogo-filtros");
+  if (!form) return;
+  const inputs = form.elements;
+  optionList(inputs.dimensao, Object.keys(dictionary.data.resumo.por_dimensao).sort().map(key => [key, readable(key)]));
+  optionList(inputs.prioridade, Object.entries(priorityLabels));
+  dictionaryTables();
+  dictionaryRender();
+}
+function dictionaryTables() {
+  const form = $("catalogo-filtros").elements;
+  const tables = [...new Set(dictionary.data.variaveis.filter(row => !form.base.value || row.base === form.base.value).map(row => row.tabela))].sort();
+  optionList(form.tabela, tables.map(name => [name, name]));
+}
+function dictionaryRender() {
+  const form = $("catalogo-filtros").elements;
+  const term = normalize(form.busca.value.trim());
+  const rows = dictionary.data.variaveis.filter(row =>
+    (!form.base.value || row.base === form.base.value) && (!form.tabela.value || row.tabela === form.tabela.value) &&
+    (!form.dimensao.value || row.dimensao === form.dimensao.value) && (!form.prioridade.value || row.prioridade === form.prioridade.value) &&
+    normalize(row.nome_tecnico + " " + row.nome_amigavel).includes(term));
+  const size = 12;
+  const page = dictionary.page;
+  $("catalogo-resultados").innerHTML = !rows.length ? empty("Nenhum campo corresponde à busca.") :
+    `<p class="muted">${n(rows.length)} campos encontrados. Abra uma ficha para consultar as métricas.</p>` +
+    rows.slice(page * size, (page + 1) * size).map(row => `<details class="evidence"><summary>${escape(row.nome_amigavel)} ·
+      <code>${escape(row.nome_tecnico)}</code> ${badge(priorityLabels[row.prioridade] || readable(row.prioridade))}</summary>${fields([
+        ["Descrição", row.descricao], ["Origem", `${row.base} · ${row.tabela} · ${row.campo_original}`],
+        ["Unidade", row.unidade], ["Finalidade", row.finalidade_analitica], ["Total de registros", n(row.total)],
+        ["Preenchidos", n(row.preenchidos)], ["Ausentes", n(row.ausentes)],
+        ["Preenchimento", row.percentual_preenchimento == null ? null : n(row.percentual_preenchimento) + "%"],
+        ["Valores distintos", n(row.distintos)], ["Limitações", row.limitacoes], ["Motivo de ausência", row.motivo_ausencia],
+      ])}</details>`).join("") + `<div class="pager"><button data-catalogo-pagina="${page - 1}" ${page === 0 ? "disabled" : ""}>Anterior</button>
+      <span>Página ${page + 1} de ${Math.ceil(rows.length / size)}</span><button data-catalogo-pagina="${page + 1}" ${(page + 1) * size >= rows.length ? "disabled" : ""}>Próxima</button></div>`;
+}
+
+function dataTab(tab) {
+  document.querySelectorAll("#dados-abas button").forEach(btn => btn.setAttribute("aria-pressed", btn.dataset.tab === tab));
+  const root = $("dados-corpo");
+  if (tab === "dicionario") {
+    load(root, async () => dictionaryView(await cached("/dicionario")), dictionaryInit);
+    return;
+  }
+  if (tab === "fontes" || tab === "limites") {
+    load(root, async () => {
+      const data = await cached("/fontes");
+      return data.bases.map(base => surface(base.nome, fields(tab === "fontes" ?
+        [["Método",base.metodo],["Contribuição",base.contribuicao],["Limite",base.limite]] : [["Limitação",base.limite]]) +
+        `<p class="supplemental"><a href="${escape(base.referencia)}">Consultar fonte original</a></p>`)).join("") +
+        (tab === "limites" ? surface("Como interpretar", '<p>As unidades de consumo da POF e os participantes de Freire pertencem a fontes distintas. Menções, aquisições e hipóteses de desenvolvimento têm interpretações próprias.</p>') : "");
+    });
+    return;
+  }
+  if (tab === "derivados" && mode === "local") {
+    mountSections(root, [
+      ["Indicadores derivados da POF", async () => {
+        const {indicadores_derivados} = await cached("/pof/analitica/indicadores");
+        return indicadores_derivados.map(row => `<details class="evidence"><summary>${escape(row.nome_amigavel)}</summary>
+          ${fields([["Definição",row.definicao],["Fórmula",row.formula],["Unidade",row.unidade],
+          ["Denominador",row.denominador],["Finalidade",row.finalidade_frente_c],["Limitações",row.limitacoes]])}</details>`).join("");
+      }],
+      ["Indicadores derivados de Freire", async () => {
+        const {indicadores_derivados} = await cached("/freire/indicadores");
+        return indicadores_derivados.map(row => `<details class="evidence"><summary>${escape(readable(row.id))}</summary>
+          ${fields([["Descrição",row.descricao],["Método",row.metodo]])}</details>`).join("");
+      }],
+    ]);
+    return;
+  }
+  if (tab === "qualidade") {
+    const sections = mode === "local" ? [
+      ["Qualidade da POF", async () => {
+        const data = await cached("/pof/analitica/qualidade");
+        const {renda_no_dominio:renda} = data;
+        return table(["Recorte", "Registros", "Valor informado", "Ausente", "Ignorado", "Imputados", "Deflacionados preenchidos"],
+          data.recortes.map(row => [row.recorte, n(row.registros), n(row.valores_correntes_informados), n(row.valores_correntes_ausentes),
+            n(row.valores_correntes_ignorados), n(row.valores_imputados), n(row.valores_deflacionados_preenchidos)])) +
+          fields([["Renda zero no domínio", n(renda.ucs_com_renda_zero)], ["Renda ausente", n(renda.ucs_com_renda_ausente)]]);
+      }],
+      ["Precisão estatística", async () => {
+        const data = await cached("/pof/analitica/precisao");
+        return fields([["Estado", readable(data.status)], ["Justificativa", data.justificativa]]);
+      }],
+    ] : [];
+    sections.push(["Qualidade de Freire", async () => {
+      if (mode === "publico") return evidenceSet(await evidenceList("limitacoes"));
+      const data = await cached("/freire/qualidade");
+      return table(["Estado", "Registros"], Object.entries(data.por_estado).map(([key,value]) => [key,n(value)])) +
+        data.conflitos.map(item => `<p class="note">${escape(item.limitacao)}</p>`).join("");
+    }]);
+    mountSections(root, sections);
+    return;
+  }
+  const example = mode === "local" ? "/frente-c/visao-geral" : "/pof/publico";
+  loads.delete(root);
+  root.removeAttribute("aria-busy");
+  root.innerHTML = surface("Documentação da API", `<p><a href="/docs">Abrir Swagger</a> · <a href="/redoc">Abrir ReDoc</a> · <a href="#guia-api" id="guia-link">Guia de uso da API</a></p>
+    <details class="disclosure" id="guia-api"><summary>Consultar o guia de uso</summary><p>No Swagger, escolha a consulta, selecione <strong>Try it out</strong> e depois <strong>Execute</strong>. Consultas GET também podem ser abertas no navegador.</p>
+    <p>Experimente <a href="${example}"><code>${example}</code></a>. O estado 200 pode trazer uma seleção vazia, 422 indica filtro inválido e 503 indica indisponibilidade da fonte.</p>
+    <p>${mode === "local" ? "Na POF, região, UF, situação e renda definem o domínio. Em Freire, dimensão, tipo de medida e validação filtram as fichas do estudo." :
+      "A publicação nacional da POF é fixa. Freire e os metadados usam somente o escopo público vigente."}</p></details>`);
+}
+
+marketForm.elements.regiao.addEventListener("change", regions);
+marketForm.addEventListener("submit", event => {
+  event.preventDefault();
+  state.selection = new URLSearchParams([...new FormData(marketForm)].filter(([,value]) => value));
+  refreshMarket();
+});
+marketForm.addEventListener("reset", () => setTimeout(() => {
+  regions();
+  state.selection = new URLSearchParams();
+  refreshMarket();
+}, 0));
+for (const id of ["dimensao-mercado", "medida-mercado"]) $(id).addEventListener("change", compare);
+for (const kind of ["conservador", "incerto"]) {
+  const detail = $("detalhe-" + kind);
+  detail.addEventListener("toggle", () => { if (detail.open && mode === "local") records(kind); });
+}
+
+$("reviews").addEventListener("submit", event => {
+  event.preventDefault();
+  if (mode !== "local") return;
+  const form = new FormData(event.currentTarget);
+  const button = event.currentTarget.querySelector("button");
+  const textos = String(form.get("textos")).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  button.disabled = true;
+  load($("resultado"), async () => {
+    const result = await api("/avaliacoes", {method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({autorizacao:form.has("autorizacao"), natureza:"autorizado", textos})});
+    return table(["Aspecto","Avaliações com menção","Ocorrências lexicais","Total do lote"],
+      result.dados.map(row => [readable(row.aspecto), n(row.avaliacoes_com_mencao),
+        n(row.ocorrencias_lexicais), n(row.denominador)])) +
+      (result.limitacoes ?? []).map(text => `<p class="note supplemental">${escape(text)}</p>`).join("");
+  }).finally(() => { button.disabled = false; });
+});
+$("dados-abas").addEventListener("click", event => {
+  const tab = event.target.closest("[data-tab]")?.dataset.tab;
+  if (tab && (tab !== "derivados" || mode === "local")) dataTab(tab);
+});
+$("dados-corpo").addEventListener("submit", event => {
+  if (event.target.id === "catalogo-filtros") event.preventDefault();
+});
+$("dados-corpo").addEventListener("input", event => {
+  if (event.target.form?.id !== "catalogo-filtros") return;
+  if (event.target.name === "base") dictionaryTables();
+  dictionary.page = 0;
+  dictionaryRender();
+});
+
+function sortTable(button) {
+  const header = button.closest("th");
+  const table = header.closest("table");
+  const index = Number(button.dataset.sort);
+  const direction = header.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
+  table.querySelectorAll("th").forEach(cell => cell.removeAttribute("aria-sort"));
+  header.setAttribute("aria-sort", direction);
+  const body = table.tBodies[0];
+  const rows = [...body.rows].sort((a, b) => {
+    const x = a.cells[index].dataset.value;
+    const y = b.cells[index].dataset.value;
+    if (!x || !y) return Number(!x) - Number(!y);
+    const result = Number.isFinite(Number(x)) && Number.isFinite(Number(y)) ?
+      Number(x) - Number(y) : x.localeCompare(y, "pt-BR", {numeric:true});
+    return direction === "ascending" ? result : -result;
+  });
+  body.append(...rows);
+}
+document.addEventListener("click", event => {
+  const target = event.target.closest("button, #guia-link");
+  if (!target) return;
+  if (target.dataset.sort != null) sortTable(target);
+  if (target.dataset.registros) {
+    const kind = target.dataset.registros;
+    state.offsets[kind] = Number(target.dataset.offset);
+    records(kind);
+  }
+  if (target.dataset.prioridade) {
+    $("catalogo-filtros").elements.prioridade.value = target.dataset.prioridade;
+    dictionary.page = 0;
+    dictionaryRender();
+  }
+  if (target.dataset.catalogoPagina != null) {
+    dictionary.page = Number(target.dataset.catalogoPagina);
+    dictionaryRender();
+  }
+  if (target.id === "guia-link") {
+    event.preventDefault();
+    $("guia-api").open = true;
+    $("guia-api").querySelector("summary").focus();
+  }
+});
+
+async function start() {
   try {
-    ({modo} = await api("/pof/metadados"));
-  } catch (error) {
-    modo = "publico";
+    ({modo: mode} = await cached("/pof/metadados"));
+    $("modo").textContent = mode === "local" ? "Modo local" : "Modo público";
+  } catch {
+    $("modo").textContent = "Acesso não confirmado";
   }
-  $("exploracao-local").hidden = modo !== "local";
-  $("publicacao-pof").hidden = modo !== "publico";
-  document.querySelector('nav a[href="#avaliacoes"]').hidden = modo !== "local";
-  if (modo === "publico") {
-    $("base").querySelector('option[value="pof"]').remove();
-  }
+  document.querySelectorAll("[data-local]").forEach(node => { node.hidden = mode !== "local"; });
   window.addEventListener("hashchange", navigate);
   navigate();
 }
-
-iniciar();
+start();
