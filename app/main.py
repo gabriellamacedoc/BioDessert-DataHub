@@ -2,13 +2,14 @@ import json
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api_documentacao import GRUPOS, organizar_openapi
 from app.catalogo.rota import router as catalogo
 from app.contratos import Fontes, Preferencias
-from app.configuracao import Modo, modo_execucao
+from app.configuracao import Modo, modo_execucao, origens_cors
 from app.consulta.rotas import router as consultas
 from app.freire.rotas import router as freire
 from app.frente_c.rotas import router as frente_c
@@ -39,6 +40,8 @@ def criar_app(modo: Modo | None = None):
         app.include_router(consultas)
         app.include_router(freire)
         app.include_router(pof_analitica)
+    if modo == "publico" and (origens := origens_cors()):
+        app.add_middleware(CORSMiddleware, allow_origins=origens, allow_methods=["GET"])
     app.mount("/static", StaticFiles(directory=WEB), name="static")
     organizar_openapi(app)
     return app

@@ -1,0 +1,16 @@
+**
+!requirements.txt
+!app/
+!app/**
+!app/web/
+!recursos/
+!recursos/pof/
+!recursos/pof/publicacao.json
+!deploy/
+!deploy/publico.py
+**/__pycache__/
+**/*.py[cod]
+**/*.sqlite*
+**/*.db*
+**/*.zip
+**/.env*
