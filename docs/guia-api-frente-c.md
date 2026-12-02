@@ -146,3 +146,35 @@ async function consultarPreferencias(base) {
 ```
 
 HTTP 422 indica parâmetros inválidos ou incompatíveis. HTTP 503 indica fonte temporariamente indisponível. HTTP 415 se aplica ao `POST /avaliacoes` local quando o cliente envia tipo de conteúdo diferente de `application/json`. Para testar os cinco endpoints em conjunto, execute `python -B tests/verificar_integracao_publica.py URL_BASE` de uma máquina consumidora. [Hospedagem e CORS](hospedagem-publica.md)
+
+## Escolher a primeira consulta
+
+| Quero… | Comece por | Modo |
+| --- | --- | --- |
+| Conferir a edição e a revisão da POF | `/pof/metadados` | Ambos |
+| Ver o agregado nacional que acompanha o Git | `/pof/publico` | Público |
+| Comparar valor de aquisição, desembolso e ocorrência | `/pof/analitica/resumo-economico` | Local |
+| Comparar UFs do Nordeste | `/pof/analitica/geografia?dimensao=uf&regiao=Nordeste` | Local |
+| Ler registros paginados de uma UF | `/pof/aquisicoes?uf=26&limite=5&offset=0` | Local |
+| Investigar sabores e a origem das medidas | `/freire/sabores?ordem=frequencia_desc` | Local |
+| Obter de uma vez as tabelas agregadas de Freire | `/preferencias` | Ambos, com base autorizada |
+| Localizar campos prioritários da POF | `/dicionario?base=pof&prioridade=analitico_prioritario` | Local |
+
+Os contratos existentes permanecem disponíveis. Para tratar erros, primeiro leia o status HTTP. O campo `detail` pode ser uma mensagem de texto ou uma lista de erros de validação no HTTP 422. Use o status para definir o comportamento do cliente e apresente a mensagem para orientar a correção. HTTP 200 com lista vazia indica uma seleção válida sem resultados. HTTP 503 indica fonte indisponível ou inválida para aquela consulta.
+
+## Intercâmbio de evidências científicas
+
+Proposta para integração entre projetos independentes. Cada aplicação pode mapear seus próprios registros para esta ficha em JSON. O contrato se aplica a **resultados agregados** e depende de aprovação da fonte e do acesso para uso em cada projeto.
+
+| Campo | Uso |
+| --- | --- |
+| `doi` ou `url` | Referência do estudo. Use o DOI normalizado quando existir. |
+| `id_resultado_origem`, `sistema_origem` | Identificador da ficha no sistema emissor e nome desse sistema. |
+| `populacao`, `produto`, `metodo`, `condicao` | Público estudado, produto avaliado, método e condição experimental, se aplicável. |
+| `tamanho_amostra` | Número de participantes no estudo ou grupo descrito. Aceita `null` se indisponível. |
+| `variavel`, `tipo_medida`, `unidade` | Resultado observado, natureza da medida e unidade ou escala. |
+| `valor`, `denominador` | Valor publicado e base específica da medida. Preserve `null` quando o denominador não for informado. |
+| `aproximado`, `margem_editorial`, `estado_validacao` | Identifica estimativas de leitura, conflitos, indisponibilidade e verificação. A margem editorial é distinta de incerteza estatística. |
+| `referencia` | Página, tabela, figura ou seção que permita conferir o resultado. |
+
+**Exemplo existente:** morango tem 50 menções na Tabela 2 de Freire, com tamanho amostral de 177 e denominador da medida nulo. Preserve as unidades e esses dois campos distintos. Para conciliar duplicatas, compare DOI ou URL, referência, população, variável e condição. Retenha fichas divergentes com sua proveniência até conferência no original. Mantenha os dados domiciliares da POF fora desse intercâmbio, assim como textos de avaliações e documentos restritos. O DataHub fornece a API de análise e apresentação, enquanto o projeto de Daniel oferece triagem bibliográfica e fichas. A comparação orienta o contrato. Nenhuma fonte ou ficha externa foi incorporada.

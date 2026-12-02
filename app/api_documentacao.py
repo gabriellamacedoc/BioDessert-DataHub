@@ -33,6 +33,18 @@ TEMAS_FREIRE = {
 TEMAS_POF = {"painel": VISAO, "metadados": DADOS, "opcoes": DADOS}
 ROTAS_COMUNS = {"/fontes", "/preferencias", "/dicionario", "/pof/metadados"}
 
+RECOMENDADAS = {
+    "/frente-c/visao-geral": "Comece aqui para obter destaques das duas fontes.",
+    "/pof/publico": "Use para consumir o agregado nacional da POF na prévia.",
+    "/pof/analitica/resumo-economico": "Use para comparar aquisição, desembolso e ocorrência no recorte local.",
+    "/pof/analitica/geografia": "Use para obter indicadores comparáveis por região, UF ou situação.",
+    "/pof/aquisicoes": "Use para consultar e paginar registros do recorte conservador no ambiente local.",
+    "/freire/sabores": "Use para investigar sabores. Leia unidade e denominador de cada evidência.",
+    "/freire/evidencias": "Use para consultar fichas científicas por tema e estado de validação.",
+    "/preferencias": "Use para obter as dez tabelas agregadas de Freire em uma consulta.",
+    "/dicionario": "Use para localizar campos por fonte, tabela, dimensão e prioridade.",
+}
+
 FILTROS = {
     "categoria": "Categoria de produto da POF. Seleciona linhas, mantendo todas as UCs elegíveis no domínio.",
     "codigo_produto": "Código oficial de oito dígitos da POF, como texto para preservar zeros à esquerda.",
@@ -138,7 +150,10 @@ def organizar_openapi(app):
                 nivel = acesso(rota)
                 operacao["x-nivel-acesso"] = nivel
                 texto = DESCRICOES.get(rota, operacao.get("description", ""))
-                operacao["description"] = " ".join(parte for parte in (texto, NIVEIS[nivel]) if parte)
+                recomendacao = RECOMENDADAS.get(rota)
+                operacao["description"] = "\n\n".join(
+                    parte for parte in (recomendacao, texto, NIVEIS[nivel]) if parte
+                )
                 documentar_parametros(rota, operacao)
                 respostas = operacao["responses"]
                 respostas.setdefault("422", {"description": "Parâmetro desconhecido, repetido, inválido ou incompatível."})
@@ -146,11 +161,25 @@ def organizar_openapi(app):
                     respostas.setdefault("503", {"description": ESTADO_503})
                 if rota == "/dicionario" and app.state.modo == "local":
                     documentar_vinculos(respostas["200"])
+                documentar_erros(respostas)
                 documentar_exemplo(rota, respostas["200"])
         schema["x-organizacao-frente-c"] = True
         return schema
 
     app.openapi = openapi
+
+
+def documentar_erros(respostas):
+    mensagem = {"type": "object", "required": ["detail"], "properties": {"detail": {"type": "string"}}}
+    for codigo in ("413", "415", "422", "503"):
+        if codigo not in respostas:
+            continue
+        json_erro = respostas[codigo].setdefault("content", {}).setdefault("application/json", {})
+        esquema = json_erro.get("schema")
+        if codigo == "422" and esquema:
+            json_erro["schema"] = {"oneOf": [esquema, mensagem]}
+        else:
+            json_erro.setdefault("schema", mensagem)
 
 
 def documentar_vinculos(resposta):
