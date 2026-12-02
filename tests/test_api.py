@@ -11,7 +11,7 @@ from app.services import pof
 app = criar_app("local")
 
 
-def requisitar(path, method="GET", data=None, query="", raw=False, aplicacao=app):
+def requisitar(path, method="GET", data=None, query="", raw=False, aplicacao=app, com_headers=False):
     mensagens = []
     entrada = json.dumps(data).encode() if data is not None else b""
 
@@ -29,7 +29,10 @@ def requisitar(path, method="GET", data=None, query="", raw=False, aplicacao=app
     asyncio.run(aplicacao(scope, receive, send))
     status = mensagens[0]["status"]
     body = b"".join(msg.get("body", b"") for msg in mensagens)
-    return status, body if raw else json.loads(body)
+    resposta = status, body if raw else json.loads(body)
+    if com_headers:
+        return (*resposta, dict(mensagens[0]["headers"]))
+    return resposta
 
 
 class TesteAPI(unittest.TestCase):
@@ -42,7 +45,7 @@ class TesteAPI(unittest.TestCase):
         status, schema = requisitar("/openapi.json")
         self.assertEqual(status, 200)
         self.assertEqual(schema["info"]["version"], "3.1.0")
-        self.assertEqual({rota for rota in schema["paths"] if not rota.startswith(("/freire/", "/pof/analitica/"))}, {
+        self.assertEqual({rota for rota in schema["paths"] if not rota.startswith(("/freire/", "/pof/analitica/", "/frente-c/"))}, {
             "/fontes", "/preferencias", "/avaliacoes", "/pof/opcoes", "/pof/aquisicoes",
             "/pof/classificacao-incerta", "/pof/metadados", "/pof/perfil",
             "/pof/painel", "/pof/{indicador}", "/dicionario",

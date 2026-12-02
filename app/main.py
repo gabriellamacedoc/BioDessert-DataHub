@@ -5,10 +5,12 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api_documentacao import GRUPOS, organizar_openapi
 from app.catalogo.rota import router as catalogo
-from app.consulta.rotas import router as consultas
 from app.configuracao import Modo, modo_execucao
+from app.consulta.rotas import router as consultas
 from app.freire.rotas import router as freire
+from app.frente_c.rotas import router as frente_c
 from app.parametros import sem_parametros
 from app.pof_analitica.rotas import router as pof_analitica
 from app.routes import pof
@@ -22,7 +24,7 @@ comum = APIRouter()
 def criar_app(modo: Modo | None = None):
     modo = modo_execucao(modo)
     app = FastAPI(
-        title="BioDessert-DataHub", version="3.1.0",
+        title="BioDessert-DataHub", version="3.1.0", openapi_tags=GRUPOS,
         description=("Frente C — indicadores da POF 2024–2025 e evidências de Freire. "
                      + ("Modo local com filtros e registros detalhados." if modo == "local" else
                         "Modo público com tabela nacional fixa e arredondada.")),
@@ -32,10 +34,12 @@ def criar_app(modo: Modo | None = None):
     app.include_router(catalogo)
     app.include_router(pof.router if modo == "local" else pof.publico)
     if modo == "local":
+        app.include_router(frente_c)
         app.include_router(consultas)
         app.include_router(freire)
         app.include_router(pof_analitica)
     app.mount("/static", StaticFiles(directory=WEB), name="static")
+    organizar_openapi(app)
     return app
 
 

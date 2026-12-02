@@ -1,0 +1,19 @@
+from fastapi import APIRouter, Depends
+
+from app.frente_c.modelos import VisaoGeral
+from app.frente_c.servico import consultar_visao_geral
+from app.parametros import sem_parametros
+
+router = APIRouter(prefix="/frente-c")
+
+
+@router.get(
+    "/visao-geral", dependencies=[Depends(sem_parametros)],
+    summary="Consultar os principais resultados da Frente C",
+    description=("Consulta local para a página inicial. A POF usa o recorte conservador nacional. "
+                 "Os destaques de Freire mantêm suas unidades e referências. "
+                 "Cada fonte tem seu próprio domínio e a rota não recebe filtros."),
+    responses={503: {"description": "As duas fontes estão indisponíveis."}},
+)
+def visao_geral() -> VisaoGeral:
+    return consultar_visao_geral()

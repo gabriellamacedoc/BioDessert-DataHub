@@ -70,6 +70,8 @@ A camada analítica local de Freire está em `/freire/*` e oferece evidências t
 
 A camada analítica local da POF está em `/pof/analitica/*` e distingue valor de aquisição, desembolso monetário, ocorrência ponderada e suporte amostral. [Indicadores analíticos da POF](docs/pof-camada-analitica.md)
 
+A visão geral local está em `GET /frente-c/visao-geral`. O Swagger organiza as rotas em seis grupos da Frente C. O guia reúne consultas prontas, unidades, filtros e o mapeamento para o futuro dashboard. [Guia da API da Frente C](docs/guia-api-frente-c.md)
+
 Rotas de exploração local.
 
 | Rota | Uso |

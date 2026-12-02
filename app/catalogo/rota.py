@@ -1,8 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 
-from app.catalogo.modelos import FiltrosCatalogo, RespostaCatalogo
+from app.catalogo.modelos import Base, FiltrosCatalogo, RespostaCatalogo
 from app.catalogo.servico import consultar_catalogo
 from app.parametros import sem_repetidos
 
@@ -24,5 +24,12 @@ router = APIRouter(tags=["Dicionário de variáveis"])
     responses={422: {"description": "Filtro desconhecido, repetido ou inválido"},
                503: {"description": "Banco necessário para a consulta indisponível ou incompatível"}},
 )
-def dicionario(request: Request, filtros: Annotated[FiltrosCatalogo, Query()]) -> RespostaCatalogo:
-    return consultar_catalogo(request.app.state.modo, filtros)
+def dicionario(request: Request, response: Response, filtros: Annotated[FiltrosCatalogo, Query()]) -> RespostaCatalogo:
+    modo = request.app.state.modo
+    resultado = consultar_catalogo(modo, filtros)
+    if modo == "local":
+        destinos = {Base.POF: "/pof/analitica/indicadores", Base.FREIRE: "/freire/indicadores"}
+        vinculados = [f'<{request.scope.get("root_path", "")}{caminho}>; rel="related"'
+                      for base, caminho in destinos.items() if filtros.base in (None, base)]
+        response.headers["Link"] = ", ".join(vinculados)
+    return resultado
