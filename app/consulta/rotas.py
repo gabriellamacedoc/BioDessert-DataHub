@@ -50,7 +50,8 @@ class LoteAvaliacoes(BaseModel):
                  "schema": LoteAvaliacoes.model_json_schema(),
                  "example": {"autorizacao": True, "natureza": "sintetico", "textos": ["Exemplo fictício: textura cremosa e preço alto."]}
              }}}},
-             responses={413: {"description": "Corpo acima do limite"}, 422: {"description": "Entrada inválida sem eco do texto"}})
+             responses={413: {"description": "Corpo acima do limite"}, 415: {"description": "Content-Type diferente de application/json"},
+                        422: {"description": "Entrada inválida sem eco do texto"}})
 async def analisar_avaliacoes(request: Request):
     if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
         raise HTTPException(415, "Use Content-Type application/json.")

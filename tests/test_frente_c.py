@@ -12,7 +12,7 @@ from test_api import requisitar
 
 ROTA = "/frente-c/visao-geral"
 TEMAS = [
-    "Visão geral", "Consumo e mercado", "Preferências dos consumidores",
+    "Visão geral", "Aquisição e mercado", "Preferências dos consumidores",
     "Comportamento e percepções", "Desenvolvimento de produtos", "Dados, fontes e metodologia",
 ]
 

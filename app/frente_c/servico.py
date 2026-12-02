@@ -151,5 +151,5 @@ def consultar_visao_geral() -> VisaoGeral:
     fonte_freire, secoes_freire = blocos_freire()
     if fonte_pof.estado == fonte_freire.estado == "indisponivel":
         raise HTTPException(503, "As fontes da visão geral estão indisponíveis.")
-    return VisaoGeral(titulo="Visão geral da Frente C — Consumo e Mercado",
+    return VisaoGeral(titulo="Visão geral da Frente C — Aquisição e Mercado",
                      fontes=[fonte_pof, fonte_freire], secoes=[secao_pof, *secoes_freire])

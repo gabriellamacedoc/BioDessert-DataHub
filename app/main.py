@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api_documentacao import GRUPOS, organizar_openapi
 from app.catalogo.rota import router as catalogo
+from app.contratos import Fontes, Preferencias
 from app.configuracao import Modo, modo_execucao
 from app.consulta.rotas import router as consultas
 from app.freire.rotas import router as freire
@@ -49,7 +50,7 @@ def plataforma():
 
 
 @comum.get("/preferencias", dependencies=[Depends(sem_parametros)], tags=["Preferências dos consumidores"], summary="Consultar as dez tabelas agregadas de Freire et al.")
-def preferencias():
+def preferencias() -> Preferencias:
     try:
         tabelas = ler_evidencias()
     except EvidenciasIndisponiveis as erro:
@@ -59,7 +60,7 @@ def preferencias():
 
 
 @comum.get("/fontes", dependencies=[Depends(sem_parametros)], tags=["Fontes"], summary="Consultar metodologia e dicionário de dados")
-def fontes(request: Request):
+def fontes(request: Request) -> Fontes:
     local = request.app.state.modo == "local"
     return {
         "bases": [

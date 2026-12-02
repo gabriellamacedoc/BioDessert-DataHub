@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from app import contratos
 from app.parametros import sem_parametros, sem_repetidos
 from app.services import pof, pof_publica
 
@@ -53,12 +54,12 @@ def metadados():
 
 
 @router.get("/metadados", dependencies=SemParametros, summary="Proveniência, metodologia e dicionário da POF")
-def fonte():
+def fonte() -> contratos.MetadadosLocais:
     return metadados()
 
 
 @router.get("/opcoes", dependencies=SemParametros, summary="Categorias e valores dos filtros")
-def opcoes():
+def opcoes() -> contratos.Opcoes:
     with pof.conectar() as db:
         return pof.opcoes(db)
 
@@ -70,23 +71,23 @@ def consultar_pagina(filtros: Paginacao, incertas: bool):
 
 
 @router.get("/aquisicoes", summary="Aquisições e despesas do recorte conservador")
-def aquisicoes(filtros: Pagina):
+def aquisicoes(filtros: Pagina) -> contratos.PaginaAquisicoes:
     return consultar_pagina(filtros, False)
 
 
 @router.get("/classificacao-incerta", summary="Pudins e sobremesas genéricas em revisão")
-def classificacao_incerta(filtros: Pagina):
+def classificacao_incerta(filtros: Pagina) -> contratos.PaginaAquisicoes:
     return consultar_pagina(filtros, True)
 
 
 @router.get("/perfil", summary="Perfil amostral das UCs com registros no filtro")
-def perfil(filtros: Filtro):
+def perfil(filtros: Filtro) -> contratos.RespostaPerfil:
     with pof.conectar() as db:
         return {"metodologia": pof.METODO, "dados": pof.perfil(db, filtros.model_dump())}
 
 
 @router.get("/painel", summary="Indicadores e dimensões para o dashboard")
-def painel(filtros: Filtro):
+def painel(filtros: Filtro) -> contratos.RespostaPainel:
     valores = filtros.model_dump()
     with pof.conectar() as db:
         dados = {dim: pof.agrupar(db, valores, dim) for dim in pof.DIMENSOES if dim != "despesas"}
@@ -95,18 +96,18 @@ def painel(filtros: Filtro):
 
 
 @router.get("/{indicador}", summary="Agrupar aquisições e despesas por dimensão")
-def estatistica(indicador: Dimensao, filtros: Filtro):
+def estatistica(indicador: Dimensao, filtros: Filtro) -> contratos.RespostaIndicadores:
     with pof.conectar() as db:
         return {"metodologia": pof.METODO, "dados": pof.agrupar(db, filtros.model_dump(), indicador)}
 
 
 @publico.get("/metadados", summary="Fonte, metodologia e regras da divulgação agregada")
-def metadados_publicos():
+def metadados_publicos() -> contratos.MetadadosPublicos:
     return {"modo": "publico", "fonte": pof.FONTE, "edicao": "2024–2025",
             "revisao": "2026-11-30", "metodologia": pof.METODO,
             "publicacao": pof_publica.PUBLICACAO}
 
 
 @publico.get("/publico", summary="Tabela nacional fixa de indicadores aproximados por categoria")
-def publicacao():
+def publicacao() -> contratos.Publicacao:
     return {**pof_publica.ler(), "metodologia": pof_publica.PUBLICACAO}

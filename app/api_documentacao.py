@@ -1,7 +1,12 @@
 """Organização e exemplos do OpenAPI, sem alterar a execução dos endpoints."""
 
+import json
+from pathlib import Path
+
+from app.services.pof_publica import PUBLICACAO
+
 VISAO = "Visão geral"
-MERCADO = "Consumo e mercado"
+MERCADO = "Aquisição e mercado"
 PREFERENCIAS = "Preferências dos consumidores"
 COMPORTAMENTO = "Comportamento e percepções"
 PRODUTOS = "Desenvolvimento de produtos"
@@ -162,6 +167,33 @@ def documentar_vinculos(resposta):
 
 
 def documentar_exemplo(rota, resposta):
+    if rota == "/pof/publico":
+        caminho = Path(__file__).resolve().parents[1] / "recursos/pof/publicacao.json"
+        resposta["content"]["application/json"]["examples"] = {
+            "revisaoHomologada": {
+                "summary": "Resposta da publicação homologada de 30/11/2026",
+                "value": {**json.loads(caminho.read_text(encoding="utf-8")), "metodologia": PUBLICACAO},
+            }
+        }
+    if rota == "/pof/{indicador}":
+        from app.services.pof import METODO
+
+        resposta["content"]["application/json"]["examples"] = {
+            "totalNacional": {
+                "summary": "Resposta de /pof/indicadores na revisão de 30/11/2026",
+                "value": {
+                    "metodologia": METODO,
+                    "dados": [{
+                        "grupo": "Total",
+                        "registros_amostrais": 20130,
+                        "ucs_com_registro": 13013,
+                        "ucs_amostrais_dominio": 77292,
+                        "despesa_mensal_expandida_rs": 1106045179.28,
+                        "despesa_media_mensal_por_uc_rs": 13.90,
+                    }],
+                },
+            }
+        }
     if rota == "/pof/analitica/precisao":
         from app.pof_analitica.catalogo import PRECISAO
 
@@ -171,7 +203,7 @@ def documentar_exemplo(rota, resposta):
             "cartaoPof": {
                 "summary": "Recorte da resposta com um cartão econômico",
                 "value": {
-                    "titulo": "Visão geral da Frente C — Consumo e Mercado",
+                    "titulo": "Visão geral da Frente C — Aquisição e Mercado",
                     "nivel_acesso": "local",
                     "fontes": [{
                         "id": "pof", "nome": "POF 2024–2025 — IBGE",
