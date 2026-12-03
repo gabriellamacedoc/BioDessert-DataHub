@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#153b31">
   <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAbUlEQVR4nGMQtTb8T0vMMLwtmHOkFgNTxQJsBpNrEYYFxBhOikUUW0DIEgZKDSdkCdUswGUJVS3AZsnQswDdEqqkIrpbgGwJ2Tl5cFtAzTxBcmlKVQuoUTYRVeHQ3AJSLMKbkymxCJfaoV/pAwDm+cMJPIl8swAAAABJRU5ErkJggg==">
   <title>BioDessert-DataHub | Frente C</title>
-  <link rel="stylesheet" href="/static/style.css?v=6">
-  <script defer src="/static/site.js?v=8"></script>
+  <link rel="stylesheet" href="/static/style.css?v=7">
+  <script defer src="/static/site.js?v=9"></script>
 </head>
 <body>
   <a class="skip" href="#conteudo">Ir para o conteúdo</a>
@@ -32,6 +32,56 @@
         <p>Indicadores de aquisição e evidências sobre escolhas de consumidores para orientar o desenvolvimento de sobremesas lácteas funcionais.</p>
         <div class="actions"><a class="button primary" href="#mercado">Explorar mercado</a><a class="button secondary" href="#preferencias">Consultar preferências</a></div>
       </header>
+      <section class="surface source-section" aria-labelledby="fontes-inicio-titulo">
+        <h2 id="fontes-inicio-titulo">Fontes de dados utilizadas</h2>
+        <div class="metrics source-cards">
+          <article class="card source-card" data-source="pof">
+            <p class="eyebrow">POF/IBGE · Aquisições e gastos</p>
+            <h3>Pesquisa de Orçamentos Familiares 2024–2025 — Primeiros Resultados</h3>
+            <p>Instituto Brasileiro de Geografia e Estatística (IBGE) · Pesquisa 2024–2025, primeiros resultados em 2026.</p>
+            <p>Levantamento do orçamento das famílias brasileiras, com aquisições monetárias e não monetárias.</p>
+            <dl>
+              <dt>Dados usados</dt>
+              <dd>Itens e categorias de lácteos e sobremesas, valor de aquisição, forma de obtenção, instrumento de coleta, localização, renda, composição e peso das unidades de consumo (UCs).</dd>
+              <dt>Recorte local</dt>
+              <dd>20.130 registros de aquisição em 13.013 UCs no recorte conservador. Outros 636 registros de classificação incerta ficam em separado. Com as tabelas de apoio, são 380.686 linhas em 7 tabelas e 67 campos documentados.</dd>
+              <dt>Limitações</dt>
+              <dd>Os resultados descrevem aquisições e despesas. Esta revisão não informa ingestão individual, quantidade física ou estabelecimento da compra.</dd>
+            </dl>
+            <a href="https://www.ibge.gov.br/estatisticas/sociais/populacao/48756-pof-pesquisa-de-orcamentos-familiares-2024-2025.html">Consultar pesquisa no IBGE</a>
+          </article>
+          <article class="card source-card" data-source="freire">
+            <p class="eyebrow">Freire et al. · Preferências e percepções</p>
+            <h3 lang="en">Understanding consumer perceptions to guide the design of functional yogurts: Evidence from a Brazilian online survey</h3>
+            <p>Carlos Eduardo Cardoso de Aguiar Freire, Carolina de Souza Moreira, Vitória Carolina de Souza, Gabriela Roncato Massola, Amanda Araújo de Assis, Iliani Patinho, Severino Matias de Alencar e Aline Silva Mello Cesar.</p>
+            <p>Questionário on-line no Brasil, de outubro de 2024 a janeiro de 2025, sobre iogurte funcional. Publicação no volume de 2026.</p>
+            <dl>
+              <dt>Dados usados</dt>
+              <dd>Perfil, hábitos de consumo, sabores, ingredientes funcionais, motivações, barreiras, características sensoriais e classes da análise textual de percepções.</dd>
+              <dt>Base do projeto</dt>
+              <dd>177 participantes na amostra analisada. São 84 registros, entre resultados agregados e fichas documentais, em 10 tabelas e 188 campos documentados.</dd>
+              <dt>Limitações</dt>
+              <dd>Amostra não probabilística por indicação. Menções textuais e respostas têm unidades diferentes, e alguns resultados têm base ausente ou versões divergentes.</dd>
+            </dl>
+            <a href="https://doi.org/10.1016/j.foodres.2025.117874">Consultar artigo de Freire et al.</a>
+          </article>
+          <article class="card source-card" data-source="kowalska">
+            <p class="eyebrow">Kowalska et al. · Consumo e inovação</p>
+            <h3 lang="en">Evaluation of a New Dairy Product with Potential Functional Properties</h3>
+            <p>Małgorzata K. Kowalska, Honorat Sołtysiak, Melania Feszterova, Paweł Turek e Anna Zbikowska.</p>
+            <p>Pesquisa com amostra polonesa em 2021 sobre consumo e preferências, seguida de avaliação de um protótipo de iogurte. Volume de 2024, publicação on-line em 2025.</p>
+            <dl>
+              <dt>Dados usados</dt>
+              <dd>Perfil, frequência e formas de consumo, barreiras, critérios, motivações, tipo e textura de iogurte, fontes de informação, qualidade percebida, inovação, ingredientes, painel sensorial, ensaios físico-químicos e testes de associação.</dd>
+              <dt>Base do projeto · consulta local</dt>
+              <dd>1.002 consumidores no questionário e 35 avaliadores no painel. São 306 resultados agregados e 43 registros auxiliares, com 24 variáveis analíticas em um banco de 12 tabelas e 106 campos documentados.</dd>
+              <dt>Limitações</dt>
+              <dd>Amostra voluntária, painel de uma formulação e divergências em alguns resultados publicados. Interesse declarado não mede compra efetiva.</dd>
+            </dl>
+            <a href="https://doi.org/10.32383/appdr/196513">Consultar artigo de Kowalska et al.</a>
+          </article>
+        </div>
+      </section>
       <div id="visao" class="page-flow" aria-live="polite"></div>
     </section>
     <section class="page" id="mercado" hidden>

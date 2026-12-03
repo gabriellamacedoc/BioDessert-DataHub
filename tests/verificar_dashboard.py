@@ -55,8 +55,8 @@ def processo(args, env=None):
         proc.wait(timeout=10)
 
 
-def abrir_json(url):
-    with urlopen(url, timeout=1) as resposta:
+def abrir_json(url, timeout=1):
+    with urlopen(url, timeout=timeout) as resposta:
         return json.load(resposta)
 
 
@@ -323,6 +323,42 @@ def validar_kowalska(chrome, base, dispositivo):
     chrome.aguardar("document.querySelector('#preferencias-corpo .bar-chart') && !document.querySelector('#kow-filtros')")
 
 
+def validar_fontes_inicio(chrome, base, local):
+    assert chrome.js("document.querySelector('#fontes-inicio-titulo').textContent") == "Fontes de dados utilizadas"
+    fontes = chrome.js("""Object.fromEntries([...document.querySelectorAll('.source-card')].map(card =>
+        [card.dataset.source, {texto: card.innerText, link: card.querySelector('a').href}]))""")
+    assert set(fontes) == {"pof", "freire", "kowalska"}
+    assert fontes["pof"]["link"].startswith("https://www.ibge.gov.br/")
+    assert fontes["freire"]["link"] == "https://doi.org/10.1016/j.foodres.2025.117874"
+    assert fontes["kowalska"]["link"] == "https://doi.org/10.32383/appdr/196513"
+    assert "consulta local" in fontes["kowalska"]["texto"]
+    if not local:
+        return
+    visao = abrir_json(base + "/frente-c/visao-geral", timeout=15)
+    secao = next(item for item in visao["secoes"] if item["fonte"] == "kowalska")
+    destaques = chrome.js("""(() => {
+        const secao = document.querySelector('#visao a[href="#preferencias-kowalska"]').closest('section');
+        return [...secao.querySelectorAll('.metrics > .card strong')].map(item => item.innerText);
+    })()""")
+    assert destaques == [str(item["resultado"]).replace(".", ",") + "%" for item in secao["cartoes"]]
+    catalogo = abrir_json(base + "/dicionario", timeout=15)
+    for fonte, campos in catalogo["resumo"]["por_base"].items():
+        tabelas = {row["tabela"]: row["total"] for row in catalogo["variaveis"] if row["base"] == fonte}
+        assert f"{campos} campos documentados" in fontes[fonte]["texto"]
+        assert f"{len(tabelas)} tabelas" in fontes[fonte]["texto"]
+        if fonte == "pof":
+            assert f"{sum(tabelas.values()):,} linhas".replace(",", ".") in fontes[fonte]["texto"]
+        elif fonte == "freire":
+            assert f"{sum(tabelas.values())} registros" in fontes[fonte]["texto"]
+    freire = abrir_json(base + "/freire/resumo")
+    assert f'{freire["amostra_analitica"]} participantes' in fontes["freire"]["texto"]
+    kowalska = abrir_json(base + "/kowalska/resumo")
+    for componente, rotulo in zip(kowalska["componentes"], ("consumidores", "avaliadores")):
+        assert f'{componente["n"]:,} {rotulo}'.replace(",", ".") in fontes["kowalska"]["texto"]
+    assert f'{kowalska["resultados_agregados"]} resultados agregados' in fontes["kowalska"]["texto"]
+    assert f'{kowalska["registros_auxiliares"]} registros auxiliares' in fontes["kowalska"]["texto"]
+
+
 def main():
     if CAPTURAS:
         Path(CAPTURAS).mkdir(parents=True, exist_ok=True)
@@ -348,10 +384,14 @@ def main():
             for i, pagina in enumerate(PAGINAS, 1):
                 navegar(chrome, local, pagina, "local")
                 assert not chrome.js(f"document.querySelector('#{pagina} .error') !== null")
+                if pagina == "inicio":
+                    validar_fontes_inicio(chrome, local, local=True)
                 capturar(chrome, f"{i:02d}-{pagina}-{tipo}")
             validar_kowalska(chrome, local, tipo)
             for pagina in (p for p in PAGINAS if p != "oportunidades"):
                 navegar(chrome, publico, pagina, "público")
+                if pagina == "inicio":
+                    validar_fontes_inicio(chrome, publico, local=False)
                 assert chrome.js("[...document.querySelectorAll('[data-local]')].every(el=>el.hidden)")
                 assert not chrome.js(f"document.querySelector('#{pagina} .error') !== null")
             chrome.js("document.querySelector('[data-tab=dicionario]').click()")

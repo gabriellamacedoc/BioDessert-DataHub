@@ -53,6 +53,16 @@ button:disabled{opacity:.55;cursor:default}
 .card span{font-size:.83rem;color:var(--muted)}
 .card strong{display:block;color:var(--green);font-size:1.55rem;line-height:1.2;margin:.35rem 0;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .card p,.muted,.note,.status{color:var(--muted);font-size:.9rem}
+.source-section{margin-bottom:20px}
+.source-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-bottom:0}
+.source-card{display:flex;flex-direction:column;gap:.65rem}
+.source-card h3,.source-card p,.source-card dl{margin:0}
+.source-card .eyebrow{margin:0}
+.source-card dl{color:var(--muted);font-size:.9rem}
+.source-card dt{font-weight:700;color:var(--ink)}
+.source-card dd{margin:0 0 .65rem;overflow-wrap:anywhere}
+.source-card a{align-self:start;margin-top:auto;font-weight:650}
+
 .note{border-left:3px solid #6f9b7d;padding-left:.65rem}
 .error{color:var(--danger);background:#fff6f2;padding:.7rem;border:1px solid #e6c5bd;border-radius:8px}
 .tag{display:inline-block;background:var(--soft);color:#264b3c;border-radius:6px;padding:.16rem .42rem;font-size:.79rem;font-weight:650}

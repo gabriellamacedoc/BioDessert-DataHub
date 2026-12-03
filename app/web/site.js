@@ -125,19 +125,26 @@ function home() {
       sections.push(...result.secoes.filter(section => !first.includes(section.tema)));
       return sections.map(section => {
         const source = result.fontes.find(f => f.id === section.fonte);
+        const isKowalska = section.fonte === "kowalska";
         const values = section.cartoes.map(c => {
           let value = c.unidade.startsWith("R$") ? rs(c.resultado) : c.unidade.startsWith("fração") ?
-            pct(c.resultado) : `${n(c.resultado)} ${c.unidade}`;
+            pct(c.resultado) : c.unidade === "%" ? pct(c.resultado == null ? null : c.resultado / 100) :
+            `${n(c.resultado)} ${c.unidade}`;
           if (c.estado_resultado === "aproximado") value = "≈ " + value;
-          return card(c.titulo, value, (c.unidade === "R$/UC/mês" ? "Reais por UC/mês. " : "") + c.limitacao);
+          return card(c.titulo, value, isKowalska ? c.metodologia :
+            (c.unidade === "R$/UC/mês" ? "Reais por UC/mês. " : "") + c.limitacao);
         });
         const links = {contexto_economico:"mercado", sabores:"preferencias", ingredientes_funcionais:"preferencias",
           motivacoes:"comportamento", barreiras:"comportamento", percepcoes:"comportamento",
           consumo_declarado:"preferencias-kowalska"};
-        const destaque = values.slice(0, 2);
-        const extras = values.slice(2);
+        const limite = isKowalska ? values.length : 2;
+        const destaque = values.slice(0, limite);
+        const extras = values.slice(limite);
+        const base = section.cartoes[0]?.denominador;
+        const contexto = isKowalska && base ?
+          `<p class="note">Respostas declaradas no questionário com ${escape(n(base.valor))} participantes da amostra polonesa.</p>` : "";
         return surface(section.titulo, values.length ?
-          `<div class="metrics">${destaque.join("")}</div>
+          `${contexto}<div class="metrics">${destaque.join("")}</div>
           ${extras.length ? disclosure("Mais resultados", `<div class="metrics">${extras.join("")}</div>`) : ""}<p class="muted">Fonte: ${escape(source.nome)} · ${escape(source.periodo_referencia)}</p>
           <a href="#${links[section.tema]}">Ver análise completa</a>` :
           empty(section.estado === "indisponivel" ? "Fonte indisponível neste momento." : noData),
