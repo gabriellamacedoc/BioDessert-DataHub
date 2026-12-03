@@ -6,15 +6,16 @@ from typing import Literal
 
 from fastapi import HTTPException
 
-from app.catalogo import freire, pof as catalogo_pof
+from app.catalogo import freire, kowalska, pof as catalogo_pof
 from app.catalogo.modelos import (
     Base, CategoriaAusencia, FiltrosCatalogo, RespostaCatalogo, ResumoCatalogo, Variavel,
 )
 from app.configuracao import Modo
+from app.kowalska import repositorio
 from app.services import evidencias, pof
 
 TABELAS = {Base.POF: catalogo_pof.TABELAS, Base.FREIRE: freire.TABELAS}
-FONTES = {Base.POF: pof.FONTE, Base.FREIRE: evidencias.FONTE}
+FONTES = {Base.POF: pof.FONTE, Base.FREIRE: evidencias.FONTE, Base.KOWALSKA: repositorio.REFERENCIA}
 TIPOS = {"TEXT", "INTEGER", "REAL"}
 
 
@@ -36,7 +37,7 @@ def agregar_tabela(db, base, tabela, campos):
             f"count(CASE WHEN typeof({coluna}) IN ('integer','real') AND {coluna} = 0 THEN 1 END)",
         ))
     total, *contagens = db.execute(f'SELECT {", ".join(medidas)} FROM "{tabela}"').fetchone()
-    acesso: Literal["local", "agregado_publico"] = "local" if base == Base.POF else "agregado_publico"
+    acesso: Literal["local", "agregado_publico"] = "agregado_publico" if base == Base.FREIRE else "local"
     for campo, (nulos, vazios, distintos, zeros) in zip(campos, blocos(contagens, 4, strict=True), strict=True):
         ausentes = nulos + vazios
         preenchidos = total - ausentes
@@ -57,8 +58,8 @@ def agregar_tabela(db, base, tabela, campos):
         )
 
 
-def selecionar_tabelas(base, filtros):
-    for tabela, campos in TABELAS[base].items():
+def selecionar_tabelas(tabelas, filtros):
+    for tabela, campos in tabelas.items():
         if filtros.tabela is not None and tabela != filtros.tabela:
             continue
         selecionados = [
@@ -71,7 +72,8 @@ def selecionar_tabelas(base, filtros):
 
 
 def ler_campos(db, base, tabelas):
-    db.execute("BEGIN")
+    if not db.in_transaction:
+        db.execute("BEGIN")
     return [
         variavel for tabela, campos in tabelas
         for variavel in agregar_tabela(db, base, tabela, campos)
@@ -81,18 +83,26 @@ def ler_campos(db, base, tabelas):
 def consultar_catalogo(modo: Modo, filtros: FiltrosCatalogo) -> RespostaCatalogo:
     variaveis = []
     if modo == "local" and filtros.base in (None, Base.POF):
-        tabelas = list(selecionar_tabelas(Base.POF, filtros))
+        tabelas = list(selecionar_tabelas(TABELAS[Base.POF], filtros))
         if tabelas:
             with pof.conectar() as db:
                 variaveis.extend(ler_campos(db, Base.POF, tabelas))
     if filtros.base in (None, Base.FREIRE):
-        tabelas = list(selecionar_tabelas(Base.FREIRE, filtros))
+        tabelas = list(selecionar_tabelas(TABELAS[Base.FREIRE], filtros))
         if tabelas:
             try:
                 with closing(sqlite3.connect(evidencias.BANCO.as_uri() + "?mode=ro", uri=True)) as db:
                     variaveis.extend(ler_campos(db, Base.FREIRE, tabelas))
             except (sqlite3.Error, OSError) as erro:
                 raise HTTPException(503, "Catálogo de Freire indisponível.") from erro
+    if modo == "local" and filtros.base in (None, Base.KOWALSKA):
+        try:
+            with repositorio.conectar() as db:
+                tabelas = selecionar_tabelas(kowalska.tabelas(db), filtros)
+                variaveis.extend(ler_campos(db, Base.KOWALSKA, tabelas))
+        except HTTPException as erro:
+            if erro.status_code != 503 or filtros.base == Base.KOWALSKA:
+                raise
     return RespostaCatalogo(
         variaveis=variaveis,
         resumo=ResumoCatalogo(

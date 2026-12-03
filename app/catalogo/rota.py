@@ -28,7 +28,8 @@ def dicionario(request: Request, response: Response, filtros: Annotated[FiltrosC
     modo = request.app.state.modo
     resultado = consultar_catalogo(modo, filtros)
     if modo == "local":
-        destinos = {Base.POF: "/pof/analitica/indicadores", Base.FREIRE: "/freire/indicadores"}
+        destinos = {Base.POF: "/pof/analitica/indicadores", Base.FREIRE: "/freire/indicadores",
+                    Base.KOWALSKA: "/kowalska/dicionario"}
         vinculados = [f'<{request.scope.get("root_path", "")}{caminho}>; rel="related"'
                       for base, caminho in destinos.items() if filtros.base in (None, base)]
         response.headers["Link"] = ", ".join(vinculados)

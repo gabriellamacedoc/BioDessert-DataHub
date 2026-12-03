@@ -2,9 +2,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Base = Literal["pof", "freire"]
+Base = Literal["pof", "freire", "kowalska"]
 Tema = Literal["contexto_economico", "sabores", "ingredientes_funcionais",
-               "motivacoes", "barreiras", "percepcoes"]
+               "motivacoes", "barreiras", "percepcoes", "consumo_declarado"]
 
 
 class Fonte(BaseModel):

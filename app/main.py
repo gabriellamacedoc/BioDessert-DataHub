@@ -13,6 +13,7 @@ from app.configuracao import Modo, modo_execucao, origens_cors
 from app.consulta.rotas import router as consultas
 from app.freire.rotas import router as freire
 from app.frente_c.rotas import router as frente_c
+from app.kowalska.rotas import router as kowalska
 from app.parametros import sem_parametros
 from app.pof_analitica.rotas import router as pof_analitica
 from app.routes import pof
@@ -28,7 +29,7 @@ def criar_app(modo: Modo | None = None):
     app = FastAPI(
         title="BioDessert-DataHub", version="3.1.0", openapi_tags=GRUPOS,
         description=("Frente C — indicadores da POF 2024–2025 e evidências de Freire. "
-                     + ("Modo local com filtros e registros detalhados." if modo == "local" else
+                     + ("Modo local com filtros, registros detalhados e a fonte científica Kowalska." if modo == "local" else
                         "Modo público com tabela nacional fixa e arredondada.")),
     )
     app.state.modo = modo
@@ -39,6 +40,7 @@ def criar_app(modo: Modo | None = None):
         app.include_router(frente_c)
         app.include_router(consultas)
         app.include_router(freire)
+        app.include_router(kowalska)
         app.include_router(pof_analitica)
     if modo == "publico" and (origens := origens_cors()):
         app.add_middleware(CORSMiddleware, allow_origins=origens, allow_methods=["GET"])

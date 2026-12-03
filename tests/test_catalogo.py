@@ -11,6 +11,7 @@ from unittest.mock import patch
 from app.catalogo.servico import agregar_tabela
 from app.catalogo.modelos import Base, Variavel
 from app.catalogo import pof as catalogo_pof
+from app.kowalska import repositorio
 from app.main import criar_app
 from app.services import evidencias, pof
 from scripts.exportar_catalogo import exportar
@@ -29,15 +30,16 @@ class TesteCatalogo(unittest.TestCase):
 
     def test_totais_esquema_e_contagens_dos_bancos(self):
         resumo = self.catalogo["resumo"]
-        self.assertEqual((resumo["tabelas"], resumo["campos"], len(self.campos)), (17, 255, 255))
-        self.assertEqual(resumo["por_base"], {"pof": 67, "freire": 188})
+        self.assertEqual((resumo["tabelas"], resumo["campos"], len(self.campos)), (29, 361, 361))
+        self.assertEqual(resumo["por_base"], {"pof": 67, "freire": 188, "kowalska": 106})
         for propriedade, chave in (("dimensao", "por_dimensao"), ("prioridade", "por_prioridade")):
             self.assertEqual(resumo[chave], Counter(v[propriedade] for v in self.campos.values()))
         self.assertEqual(len(resumo["por_dimensao"]), 15)
         self.assertEqual(len(resumo["por_prioridade"]), 4)
 
         esperados = set()
-        for base, conexao in (("pof", pof.conectar()), ("freire", closing(sqlite3.connect(
+        for base, conexao in (("pof", pof.conectar()), ("kowalska", repositorio.conectar()),
+                              ("freire", closing(sqlite3.connect(
             evidencias.BANCO.as_uri() + "?mode=ro", uri=True,
         )))):
             with conexao as db:
@@ -80,8 +82,10 @@ class TesteCatalogo(unittest.TestCase):
                                 self.assertTrue(ficha[metadado])
                 if base == "pof":
                     self.assertEqual((totais["aquisicoes"], totais["classificacao_incerta"]), (20130, 636))
-                else:
+                elif base == "freire":
                     self.assertEqual(sum(totais.values()), 84)
+                else:
+                    self.assertEqual((totais["resultado_agregado"], totais["teste_associacao"]), (273, 33))
         self.assertEqual(set(self.campos), esperados)
 
     def test_ausencia_estrutural_indisponibilidade_e_zero(self):
@@ -133,7 +137,7 @@ class TesteCatalogo(unittest.TestCase):
             self.assertEqual({v["nivel_acesso"] for v in publico["variaveis"]}, {"agregado_publico"})
             self.assertEqual(publico["variaveis"],
                              [v for v in self.catalogo["variaveis"] if v["base"] == "freire"])
-            for query in ("base=pof", "tabela=aquisicoes", "dimensao=distribuicao_geografica"):
+            for query in ("base=pof", "base=kowalska", "tabela=aquisicoes", "dimensao=distribuicao_geografica"):
                 status, resposta = requisitar("/dicionario", query=query, aplicacao=app)
                 self.assertEqual(status, 200)
                 self.assertEqual(resposta["variaveis"], [])

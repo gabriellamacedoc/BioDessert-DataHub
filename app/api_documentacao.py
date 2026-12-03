@@ -34,7 +34,7 @@ TEMAS_POF = {"painel": VISAO, "metadados": DADOS, "opcoes": DADOS}
 ROTAS_COMUNS = {"/fontes", "/preferencias", "/dicionario", "/pof/metadados"}
 
 RECOMENDADAS = {
-    "/frente-c/visao-geral": "Comece aqui para obter destaques das duas fontes.",
+    "/frente-c/visao-geral": "Comece aqui para obter destaques das fontes, com indicadores próprios.",
     "/pof/publico": "Use para consumir o agregado nacional da POF na prévia.",
     "/pof/analitica/resumo-economico": "Use para comparar aquisição, desembolso e ocorrência no recorte local.",
     "/pof/analitica/geografia": "Use para obter indicadores comparáveis por região, UF ou situação.",
@@ -101,6 +101,11 @@ def grupo(rota):
         return PREFERENCIAS
     if rota == "/avaliacoes":
         return COMPORTAMENTO
+    if rota.startswith("/kowalska/"):
+        tema = rota.rsplit("/", 1)[1]
+        return {"resumo": VISAO, "avaliacao-sensorial": PRODUTOS, "ensaios-fisico-quimicos": PRODUTOS,
+                "ingredientes-desejados": PREFERENCIAS, "metodologia": DADOS, "dicionario": DADOS,
+                "auditoria": DADOS, "testes-associacao": DADOS}.get(tema, COMPORTAMENTO)
     if rota.startswith("/freire/"):
         return TEMAS_FREIRE.get(rota.rsplit("/", 1)[1], COMPORTAMENTO)
     if rota.startswith("/pof/"):
@@ -120,6 +125,8 @@ def acesso(rota):
 
 
 def documentar_parametros(rota, operacao):
+    if rota.startswith("/kowalska/"):
+        return
     exemplo = QUERIES.get(rota, {})
     for parametro in operacao.get("parameters", []):
         nome = parametro["name"]
@@ -144,6 +151,10 @@ def organizar_openapi(app):
         schema = openapi_original()
         if schema.get("x-organizacao-frente-c"):
             return schema
+        exemplos_kowalska = {}
+        if app.state.modo == "local":
+            from app.kowalska.documentacao import exemplos
+            exemplos_kowalska = exemplos()
         for rota, metodos in schema["paths"].items():
             for operacao in metodos.values():
                 operacao["tags"] = [grupo(rota)]
@@ -163,6 +174,8 @@ def organizar_openapi(app):
                     documentar_vinculos(respostas["200"])
                 documentar_erros(respostas)
                 documentar_exemplo(rota, respostas["200"])
+                if rota in exemplos_kowalska:
+                    respostas["200"]["content"]["application/json"]["example"] = exemplos_kowalska[rota]
         schema["x-organizacao-frente-c"] = True
         return schema
 
@@ -190,6 +203,8 @@ def documentar_vinculos(resposta):
     resposta["links"] = {
         "indicadoresPof": {"operationRef": "#/paths/~1pof~1analitica~1indicadores/get",
                            "description": "Indicadores derivados da POF, com vínculos a tabelas e campos."},
+        "camposKowalska": {"operationRef": "#/paths/~1kowalska~1dicionario/get",
+                           "description": "Campos técnicos e variáveis analíticas de Kowalska."},
         "indicadoresFreire": {"operationRef": "#/paths/~1freire~1indicadores/get",
                               "description": "Indicadores derivados das evidências científicas de Freire."},
     }

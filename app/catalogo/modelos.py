@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class Base(StrEnum):
     POF = "pof"
     FREIRE = "freire"
+    KOWALSKA = "kowalska"
 
 
 class Dimensao(StrEnum):

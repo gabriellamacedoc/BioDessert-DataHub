@@ -3,6 +3,7 @@ from fastapi import HTTPException
 from app.freire import servico as freire
 from app.freire.conteudo import LIMITACOES as LIMITACOES_FREIRE
 from app.frente_c.modelos import Cartao, Denominador, Fonte, Secao, VisaoGeral
+from app.kowalska import repositorio as repositorio_kowalska, servico as kowalska
 from app.pof_analitica import servico as analitica
 from app.pof_analitica.modelos import Selecao
 from app.services import evidencias, pof
@@ -146,10 +147,54 @@ def blocos_freire():
     return fonte, secoes
 
 
+DESTAQUES_KOWALSKA = {
+    "T1:r01:c3": ("consumo_diario_kowalska", "Consumo diário de lácteos", "/kowalska/frequencia-consumo"),
+    "T3:r03:c7": ("criterio_composicao_kowalska", "Composição como critério de escolha", "/kowalska/criterios-escolha"),
+    "T6:r03:c7": ("iogurte_espesso_kowalska", "Preferência por iogurte espesso", "/kowalska/preferencias-textura"),
+}
+
+
+def bloco_kowalska():
+    cartoes = []
+    try:
+        acervo = kowalska.carregar()
+        for resultado in kowalska.destaques(acervo):
+            id_, titulo, consulta = DESTAQUES_KOWALSKA[resultado["id"]]
+            origem = resultado["origem"]
+            cartoes.append(Cartao(
+                id=id_, titulo=titulo, descricao="Resposta declarada na amostra de Kowalska et al.",
+                fonte="kowalska", resultado=resultado["pct_participantes"], unidade="%",
+                tipo_medida="percentual_de_participantes",
+                denominador=Denominador(valor=resultado["base"]["n"], unidade="participantes",
+                                        descricao="Base publicada para a coluna Total."),
+                estado_resultado="disponivel", estado_validacao=resultado["estado"],
+                precisao_estatistica=None, margem_editorial=None,
+                metodologia=f'Tabela {origem["tabela"]}, p. {origem["pagina_impressa"]}; DOI {repositorio_kowalska.DOI}.',
+                limitacao=kowalska.LIMITACOES[0], aplicacao_frente_c="Descrever o recorte de consumo e mercado do estudo.",
+                consulta_detalhada=consulta,
+            ))
+        disponivel = True
+    except HTTPException as erro:
+        if erro.status_code != 503:
+            raise
+        disponivel = False
+    return (
+        Fonte(id="kowalska", nome="Kowalska et al. — consumo e inovação em lácteos",
+              referencia=repositorio_kowalska.REFERENCIA, periodo_referencia="Maio a junho de 2021.",
+              dominio="Questionário voluntário com 1.002 participantes.", filtros_aplicados={},
+              estado="disponivel" if disponivel else "indisponivel", limitacoes=kowalska.LIMITACOES),
+        Secao(tema="consumo_declarado", titulo="Consumo declarado e preferências em Kowalska", fonte="kowalska",
+              estado=("indisponivel" if not disponivel else "disponivel" if cartoes else "sem_registros"),
+              cartoes=cartoes),
+    )
+
+
 def consultar_visao_geral() -> VisaoGeral:
     fonte_pof, secao_pof = bloco_pof()
     fonte_freire, secoes_freire = blocos_freire()
-    if fonte_pof.estado == fonte_freire.estado == "indisponivel":
+    fonte_kowalska, secao_kowalska = bloco_kowalska()
+    fontes = [fonte_pof, fonte_freire, fonte_kowalska]
+    if all(fonte.estado == "indisponivel" for fonte in fontes):
         raise HTTPException(503, "As fontes da visão geral estão indisponíveis.")
     return VisaoGeral(titulo="Visão geral da Frente C — Aquisição e Mercado",
-                     fontes=[fonte_pof, fonte_freire], secoes=[secao_pof, *secoes_freire])
+                     fontes=fontes, secoes=[secao_pof, *secoes_freire, secao_kowalska])

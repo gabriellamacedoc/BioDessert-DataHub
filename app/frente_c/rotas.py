@@ -11,9 +11,9 @@ router = APIRouter(prefix="/frente-c")
     "/visao-geral", dependencies=[Depends(sem_parametros)],
     summary="Consultar os principais resultados da Frente C",
     description=("Consulta local para a página inicial. A POF usa o recorte conservador nacional. "
-                 "Os destaques de Freire mantêm suas unidades e referências. "
+                 "Freire e Kowalska mantêm suas unidades, amostras e referências. "
                  "Cada fonte tem seu próprio domínio e a rota não recebe filtros."),
-    responses={503: {"description": "As duas fontes estão indisponíveis."}},
+    responses={503: {"description": "Todas as fontes estão indisponíveis."}},
 )
 def visao_geral() -> VisaoGeral:
     return consultar_visao_geral()

@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from app.frente_c import servico
 from app.frente_c.modelos import VisaoGeral
+from app.kowalska import repositorio
 from app.main import criar_app
 from app.pof_analitica.modelos import Indicadores
 from app.services import evidencias, pof
@@ -18,18 +19,19 @@ TEMAS = [
 
 
 class TesteFrenteC(unittest.TestCase):
-    def test_visao_geral_reutiliza_as_duas_fontes_separadamente(self):
+    def test_visao_geral_reutiliza_as_tres_fontes_separadamente(self):
         status, dados = requisitar(ROTA)
         self.assertEqual(status, 200)
         modelo = VisaoGeral.model_validate(dados)
-        self.assertEqual([f.id for f in modelo.fontes], ["pof", "freire"])
+        self.assertEqual([f.id for f in modelo.fontes], ["pof", "freire", "kowalska"])
         self.assertEqual(modelo.fontes[0].filtros_aplicados, {"recorte": "conservador"})
         self.assertEqual(modelo.fontes[1].filtros_aplicados, {})
         self.assertEqual([s.tema for s in modelo.secoes], [
             "contexto_economico", "sabores", "ingredientes_funcionais", "motivacoes", "barreiras", "percepcoes",
+            "consumo_declarado",
         ])
         cards = {c.id: c for s in modelo.secoes for c in s.cartoes}
-        self.assertEqual(len(cards), 13)
+        self.assertEqual(len(cards), 16)
         self.assertTrue(all(c.fonte == s.fonte for s in modelo.secoes for c in s.cartoes))
         self.assertTrue(all(c.unidade and c.limitacao and c.consulta_detalhada for c in cards.values()))
         self.assertEqual((cards["aquisicao_media"].resultado, cards["desembolso_medio"].resultado), (13.90, 13.71))
@@ -40,6 +42,9 @@ class TesteFrenteC(unittest.TestCase):
         self.assertEqual((cards["preco"].estado_resultado, cards["preco"].margem_editorial), ("aproximado", 2))
         self.assertIsNone(cards["preco"].precisao_estatistica)
         self.assertEqual(cards["consistencia_e_sabor"].unidade, "% do corpus textual")
+        self.assertEqual(cards["consumo_diario_kowalska"].resultado, 42.6)
+        self.assertEqual(cards["consumo_diario_kowalska"].denominador.valor, 1002)
+        self.assertEqual({c.estado_validacao for c in modelo.secoes[-1].cartoes}, {"conferido"})
         self.assertTrue(all(":" not in c.id for c in cards.values()))
 
     def test_indisponibilidade_por_fonte_e_validacao_de_filtros(self):
@@ -52,7 +57,12 @@ class TesteFrenteC(unittest.TestCase):
                 self.assertEqual(dados["secoes"][0]["cartoes"], [])
                 self.assertTrue(dados["secoes"][1]["cartoes"])
                 with patch.object(evidencias, "BANCO", Path(ausente)):
-                    self.assertEqual(requisitar(ROTA)[0], 503)
+                    status, dados = requisitar(ROTA)
+                    self.assertEqual(status, 200)
+                    self.assertEqual([f["estado"] for f in dados["fontes"]],
+                                     ["indisponivel", "indisponivel", "disponivel"])
+                    with patch.object(repositorio, "BANCO", Path(ausente)):
+                        self.assertEqual(requisitar(ROTA)[0], 503)
             with patch.object(evidencias, "BANCO", Path(ausente)):
                 status, dados = requisitar(ROTA)
                 self.assertEqual(status, 200)
@@ -79,7 +89,8 @@ class TesteFrenteC(unittest.TestCase):
         status, dados, headers = requisitar("/dicionario", com_headers=True)
         self.assertEqual(status, 200)
         self.assertEqual(set(dados), {"variaveis", "resumo"})
-        self.assertEqual(dados["resumo"]["campos"], 255)
+        self.assertEqual(dados["resumo"]["campos"], 361)
+        self.assertIn(b"</kowalska/dicionario>", headers[b"link"])
         self.assertIn(b"</pof/analitica/indicadores>", headers[b"link"])
         self.assertIn(b"</freire/indicadores>", headers[b"link"])
         _, _, headers = requisitar("/dicionario", query="base=freire", com_headers=True)
