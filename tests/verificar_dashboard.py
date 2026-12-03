@@ -1,7 +1,8 @@
 """Validação visual e funcional no Chrome via DevTools, sem dependências externas.
 
-Pré-requisito: prévia local em 127.0.0.1:8008. As instâncias públicas e de falha
-são iniciadas temporariamente. As capturas ficam em data/previa-etapa5/.
+Use BIODESSERT_SITE_URL para testar a prévia local em outra porta.
+As instâncias públicas e de falha são temporárias. Defina BIODESSERT_CAPTURAS
+para salvar capturas em um diretório específico.
 """
 import base64
 import json
@@ -17,8 +18,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
+from verificar_integracao_publica import verificar as verificar_api_publica
+
 RAIZ = Path(__file__).resolve().parents[1]
-CAPTURAS = RAIZ / "data/previa-etapa5"
+CAPTURAS = os.environ.get("BIODESSERT_CAPTURAS")
 CHROME = os.environ.get("CHROME_BIN", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 PAGINAS = ("inicio", "mercado", "preferencias", "comportamento", "oportunidades", "dados")
 
@@ -135,13 +138,17 @@ class Chrome:
             raise AssertionError(expression) from erro
 
 
-def servidor(stack, modo, pof_ausente=False):
+def servidor(stack, modo, pof_ausente=False, kowalska_ausente=False):
     porta = porta_livre()
     env = {**os.environ, "BIODESSERT_MODO": modo}
     if pof_ausente:
         env["BIODESSERT_POF_DB_PATH"] = str(RAIZ / "data/inexistente-dashboard.sqlite3")
-    stack.enter_context(processo([sys.executable, "-B", "-m", "uvicorn", "app.main:app",
-                                  "--host", "127.0.0.1", "--port", str(porta)], env))
+    comando = ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(porta)]
+    if kowalska_ausente:
+        comando = ["-c", "from pathlib import Path; from app.kowalska import repositorio; "
+                   "repositorio.BANCO = Path('data/inexistente-dashboard-kowalska.sqlite3'); "
+                   f"import uvicorn; uvicorn.run('app.main:app', host='127.0.0.1', port={porta})"]
+    stack.enter_context(processo([sys.executable, "-B", *comando], env))
     base = f"http://127.0.0.1:{porta}"
     esperar(lambda: abrir_json(base + "/pof/metadados"))
     return base
@@ -158,8 +165,9 @@ def navegar(chrome, origem, pagina, modo):
 
 
 def capturar(chrome, nome):
-    dados = chrome.chamar("Page.captureScreenshot", format="png", fromSurface=True)["data"]
-    (CAPTURAS / f"{nome}.png").write_bytes(base64.b64decode(dados))
+    if CAPTURAS:
+        dados = chrome.chamar("Page.captureScreenshot", format="png", fromSurface=True)["data"]
+        (Path(CAPTURAS) / f"{nome}.png").write_bytes(base64.b64decode(dados))
 
 
 
@@ -225,13 +233,13 @@ def validar_local(chrome, base):
     assert chrome.js("document.querySelectorAll('#oportunidades-corpo .surface').length") == 8
     navegar(chrome, base, "dados", "local")
     chrome.js("document.querySelector('[data-tab=dicionario]').click()")
-    chrome.aguardar("document.querySelector('#catalogo-resultados')?.innerText.includes('255 campos')")
+    chrome.aguardar("document.querySelector('#catalogo-resultados')?.innerText.includes('361 campos')")
     inventario = chrome.js("document.querySelector('#inventario-fontes').innerText")
-    for trecho in ("67 campos", "188 campos", "20.130 registros", "636 de classificação incerta", "84 registros"):
+    for trecho in ("67 campos", "188 campos", "106 campos", "20.130 registros", "636 de classificação incerta", "84 registros"):
         assert trecho in inventario, inventario
     assert chrome.js("document.querySelectorAll('[data-prioridade]').length") == 4
     chrome.js("document.querySelector('[data-prioridade=analitico_prioritario]').click()")
-    assert chrome.js("document.querySelector('#catalogo-resultados').innerText.includes('28 campos')")
+    assert chrome.js("document.querySelector('#catalogo-resultados').innerText.includes('47 campos')")
     assert chrome.js("document.querySelector('[data-prioridade=analitico_prioritario]').getAttribute('aria-pressed')") == "true"
     chrome.js("""const f=document.querySelector('#catalogo-filtros');f.elements.prioridade.value='';
                  f.elements.busca.value='Valor Corrente';
@@ -245,12 +253,85 @@ def validar_local(chrome, base):
     assert chrome.js("document.querySelector('#guia-api').open")
 
 
+def escolher_kowalska(chrome, campo, valor):
+    chrome.js(f"""(() => {{
+        const campo = document.querySelector('#kow-filtros').elements[{json.dumps(campo)}];
+        campo.value = {json.dumps(valor)};
+        campo.dispatchEvent(new Event('change', {{bubbles:true}}));
+    }})()""")
+    chrome.aguardar("!document.querySelector('#kow-resultados[aria-busy=true]')")
+
+
+def validar_kowalska(chrome, base, dispositivo):
+    navegar(chrome, base, "inicio", "local")
+    chrome.js("document.querySelector('#visao a[href=\"#preferencias-kowalska\"]').click()")
+    chrome.aguardar("!!document.querySelector('#kow-resultados .bar-chart') && !!document.querySelector('#kow-referencia summary')")
+    assert chrome.js("document.querySelector('#navegacao [aria-current=page]').hash") == "#preferencias"
+    assert chrome.js("document.querySelector('[data-fonte=kowalska]').getAttribute('aria-pressed')") == "true"
+    assert chrome.js("document.querySelector('#kow-referencia').innerText.includes('Amostra polonesa')")
+    res = abrir_json(base + "/kowalska/resumo")
+    assert sum(len(metodos) for metodos in abrir_json(base + "/openapi.json")["paths"].values()) == 54
+    amostras = {row["id"]: row["n"] for row in res["componentes"]}
+    ref = chrome.js("document.querySelector('#kow-referencia').innerText")
+    assert f'{amostras["questionario"]:,} consumidores'.replace(",", ".") in ref
+    assert f'{amostras["sensorial"]} avaliadores' in ref
+    assert chrome.js("document.querySelector('#kow-filtros [name=estado]').value") == "conferido"
+    total = abrir_json(base + "/kowalska/frequencia-consumo?categoria=Every%20day")["dados"][-1]
+    assert chrome.js("document.querySelector('#kow-resultados .bar-chart strong').innerText") == (
+        str(total["pct_participantes"]).replace(".", ",") + "%")
+    mulheres = abrir_json(base + "/kowalska/frequencia-consumo?sexo=Woman&categoria=Every%20day")["dados"][0]
+    escolher_kowalska(chrome, "estrato", mulheres["base"]["estratos"][0]["id"])
+    escolher_kowalska(chrome, "categoria", mulheres["categoria"]["id"])
+    assert chrome.js("document.querySelector('#kow-resultados tbody').innerText.includes('45,8%')")
+    assert chrome.js("document.querySelector('#kow-resultados tbody').innerText.includes('723 participantes')")
+    escolher_kowalska(chrome, "tema", "qualidade-percebida")
+    assert not chrome.js("document.querySelector('#kow-filtros [name=estrato]') !== null")
+    chrome.js("document.querySelector('#kow-resultados details').open=true")
+    assert chrome.js("document.querySelector('#kow-resultados table').innerText.includes('% de marcações')")
+    q = abrir_json(base + "/kowalska/qualidade-percebida?categoria=Vitamins")["dados"][0]
+    assert str(q["pct_marcacoes"]).replace(".", ",") + "%" in chrome.js(
+        "document.querySelector('#kow-resultados tbody tr').innerText")
+    assert chrome.js("parseFloat(document.querySelector('#kow-resultados .bar-track span').style.getPropertyValue('--width'))") == q["pct_participantes"]
+    capturar(chrome, f"kowalska-qualidade-{dispositivo}")
+    escolher_kowalska(chrome, "tema", "ingredientes-desejados")
+    assert chrome.js("document.querySelector('#kow-resultados table') === null")
+    escolher_kowalska(chrome, "estado", "aproximado")
+    assert chrome.js("document.querySelector('#kow-resultados .bar-chart').innerText.includes('base indisponível') || "
+                     "document.querySelector('#kow-resultados h3').innerText.includes('base indisponível')")
+    assert chrome.js("document.querySelector('#kow-resultados tbody').textContent.includes('Indisponível')")
+    escolher_kowalska(chrome, "tema", "interesse-inovacao")
+    escolher_kowalska(chrome, "estado", "conflitante")
+    assert chrome.js("document.querySelector('#kow-resultados tbody').innerText.includes('80,4%')")
+    assert chrome.js("document.querySelector('#kow-resultados').innerText.includes('não foi medida')")
+    escolher_kowalska(chrome, "tema", "avaliacao-sensorial")
+    assert chrome.js("document.querySelector('#kow-resultados table').innerText.includes('4,4005')")
+    assert chrome.js("document.querySelector('#kow-resultados table').innerText.includes('35 avaliadores')")
+    escolher_kowalska(chrome, "tema", "criterios-escolha")
+    assert chrome.js("document.querySelector('#kow-filtros [name=estrato]').parentElement.textContent.includes('Faixa etária')")
+    assert chrome.js("document.querySelector('#kow-resultados tbody').innerText.includes('21 a 30')")
+    escolher_kowalska(chrome, "estado", "conferido")
+    status = {"ingredientes-desejados": "aproximado", "interesse-inovacao": "conflitante"}
+    temas = chrome.js("[...document.querySelector('#kow-filtros [name=tema]').options].map(o=>o.value)")
+    assert len(temas) == 15
+    for tema in temas:
+        escolher_kowalska(chrome, "tema", tema)
+        escolher_kowalska(chrome, "estado", status.get(tema, "conferido"))
+        response = abrir_json(f"{base}/kowalska/{tema}?estado_validacao={status.get(tema, 'conferido')}")
+        assert chrome.js("document.querySelectorAll('#kow-resultados tbody tr').length") == response["total"], tema
+        assert chrome.js("document.documentElement.scrollWidth <= innerWidth + 1"), tema
+    chrome.js("document.querySelector('[data-fonte=freire]').click()")
+    chrome.aguardar("document.querySelector('#preferencias-corpo .bar-chart') && !document.querySelector('#kow-filtros')")
+
+
 def main():
-    CAPTURAS.mkdir(parents=True, exist_ok=True)
-    local = "http://127.0.0.1:8008"
+    if CAPTURAS:
+        Path(CAPTURAS).mkdir(parents=True, exist_ok=True)
+    local = os.environ.get("BIODESSERT_SITE_URL", "http://127.0.0.1:8008")
     with ExitStack() as stack:
         publico = servidor(stack, "publico")
+        verificar_api_publica(publico)
         falha = servidor(stack, "local", pof_ausente=True)
+        sem_kowalska = servidor(stack, "local", kowalska_ausente=True)
         perfil = stack.enter_context(tempfile.TemporaryDirectory(prefix="biodessert-chrome-", ignore_cleanup_errors=True))
         debug = porta_livre()
         stack.enter_context(processo([CHROME, "--headless=new", "--disable-gpu", "--no-first-run",
@@ -268,6 +349,7 @@ def main():
                 navegar(chrome, local, pagina, "local")
                 assert not chrome.js(f"document.querySelector('#{pagina} .error') !== null")
                 capturar(chrome, f"{i:02d}-{pagina}-{tipo}")
+            validar_kowalska(chrome, local, tipo)
             for pagina in (p for p in PAGINAS if p != "oportunidades"):
                 navegar(chrome, publico, pagina, "público")
                 assert chrome.js("[...document.querySelectorAll('[data-local]')].every(el=>el.hidden)")
@@ -275,6 +357,9 @@ def main():
             chrome.js("document.querySelector('[data-tab=dicionario]').click()")
             chrome.aguardar("document.querySelector('#catalogo-resultados')?.innerText.includes('188 campos')")
             assert chrome.js("document.querySelector('#catalogo-filtros [name=base] option[value=pof]') === null")
+            chrome.js("location.hash='preferencias-kowalska'")
+            chrome.aguardar("!document.querySelector('#preferencias').hidden && !!document.querySelector('#preferencias-corpo .bar-chart')")
+            assert chrome.js("document.querySelector('#preferencias-fontes').hidden && !document.querySelector('#kow-filtros')")
         chrome.chamar("Emulation.setDeviceMetricsOverride", width=1440, height=1000, deviceScaleFactor=1, mobile=False)
         validar_local(chrome, local)
         erros = [e for e in chrome.eventos if e.get("method") == "Runtime.exceptionThrown"
@@ -290,7 +375,18 @@ def main():
         navegar(chrome, falha, "mercado", "local")
         assert chrome.js("document.querySelector('#resumo-mercado [role=alert]') !== null")
         assert chrome.js("document.querySelector('#resumo-mercado button').innerText") == "Tentar novamente"
-    print("Chrome: seis páginas locais e cinco públicas em 1440 e 390 px, interações, valores da API e falha parcial verificados.")
+        navegar(chrome, sem_kowalska, "inicio", "local")
+        assert chrome.js("document.querySelector('#visao').innerText.includes('Fonte indisponível neste momento')")
+        assert chrome.js("document.querySelector('#visao').innerText.includes('Morango')")
+        navegar(chrome, sem_kowalska, "preferencias", "local")
+        chrome.js("document.querySelector('[data-fonte=kowalska]').click()")
+        chrome.aguardar("!!document.querySelector('#kow-resultados [role=alert]')")
+        chrome.js("document.querySelector('[data-fonte=freire]').click()")
+        chrome.aguardar("!!document.querySelector('#preferencias-corpo .bar-chart')")
+        navegar(chrome, sem_kowalska, "dados", "local")
+        chrome.js("document.querySelector('[data-tab=dicionario]').click()")
+        chrome.aguardar("document.querySelector('#catalogo-resultados')?.innerText.includes('255 campos')")
+    print("Chrome: navegação, consultas das três fontes, 15 temas de Kowalska, modo público e falhas parciais verificados em 1440 e 390 px.")
 
 
 if __name__ == "__main__":

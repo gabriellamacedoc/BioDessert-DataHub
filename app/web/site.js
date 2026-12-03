@@ -70,10 +70,10 @@ function table(headers, rows, sortable = false) {
   }).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
-function bars(rows, title) {
+function bars(rows, title, scaleMax) {
   const available = rows.filter(row => Number.isFinite(row.value));
   if (!available.length) return empty("Nenhum valor disponível para o gráfico.");
-  const max = Math.max(...available.map(row => row.value), 1e-9);
+  const max = scaleMax ?? Math.max(...available.map(row => row.value), 1e-9);
   return `<ul class="bar-chart" aria-label="${escape(title)}">${available.map(row => `<li class="${row.approx ? "approx" : ""}">
     <span>${escape(row.label)}</span><span class="bar-track" aria-hidden="true"><span style="--width:${Math.max(0, row.value / max * 100).toFixed(2)}%"></span></span><strong>${escape(row.display)}</strong></li>`).join("")}</ul>`;
 }
@@ -92,14 +92,17 @@ const loaded = new Set();
 function navigate() {
   const hash = location.hash.slice(1);
   if (hash === "conteudo") return;
-  const page = hash === "avaliacoes" && mode === "local" ? "comportamento" :
+  const page = hash === "preferencias-kowalska" ? "preferencias" :
+    hash === "avaliacoes" && mode === "local" ? "comportamento" :
     Object.hasOwn(pages, hash) && (hash !== "oportunidades" || mode === "local") ? hash : "inicio";
   document.querySelectorAll(".page").forEach(section => { section.hidden = section.id !== page; });
   document.querySelectorAll("#navegacao a").forEach(link => {
     if (link.hash === "#" + page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  if (!loaded.has(page)) { loaded.add(page); pages[page](); }
+  if (page === "preferencias") {
+    preferences(mode === "local" && hash === "preferencias-kowalska" ? "kowalska" : "freire");
+  } else if (!loaded.has(page)) { loaded.add(page); pages[page](); }
   if (hash === "avaliacoes" && mode === "local") $("avaliacoes").open = true;
   $("conteudo").focus({preventScroll: true});
   window.scrollTo(0, 0);
@@ -117,7 +120,10 @@ function home() {
   if (mode === "local") {
     load(target, async () => {
       const result = await api("/frente-c/visao-geral");
-      return result.secoes.map(section => {
+      const first = ["contexto_economico", "sabores", "consumo_declarado"];
+      const sections = first.flatMap(tema => result.secoes.filter(section => section.tema === tema));
+      sections.push(...result.secoes.filter(section => !first.includes(section.tema)));
+      return sections.map(section => {
         const source = result.fontes.find(f => f.id === section.fonte);
         const values = section.cartoes.map(c => {
           let value = c.unidade.startsWith("R$") ? rs(c.resultado) : c.unidade.startsWith("fração") ?
@@ -126,7 +132,8 @@ function home() {
           return card(c.titulo, value, (c.unidade === "R$/UC/mês" ? "Reais por UC/mês. " : "") + c.limitacao);
         });
         const links = {contexto_economico:"mercado", sabores:"preferencias", ingredientes_funcionais:"preferencias",
-          motivacoes:"comportamento", barreiras:"comportamento", percepcoes:"comportamento"};
+          motivacoes:"comportamento", barreiras:"comportamento", percepcoes:"comportamento",
+          consumo_declarado:"preferencias-kowalska"};
         const destaque = values.slice(0, 2);
         const extras = values.slice(2);
         return surface(section.titulo, values.length ?
@@ -376,8 +383,17 @@ function evidenceChart(rows, title, kind = "contagem", showTable = true) {
 }
 const article = '<a href="https://doi.org/10.1016/j.foodres.2025.117874">Consultar o artigo de Freire et al.</a>';
 
-function preferences() {
+let preferenceSource;
+function preferences(source) {
+  if (source === preferenceSource) return;
+  preferenceSource = source;
+  $("preferencias-fontes").querySelectorAll("button").forEach(button =>
+    button.setAttribute("aria-pressed", button.dataset.fonte === source));
   const target = $("preferencias-corpo");
+  if (source === "kowalska") {
+    kowalskaPreferences(target);
+    return;
+  }
   mountSections(target, [
     ["Sabores mais mencionados", async () => {
       const rows = await evidenceList("sabores?ordem=frequencia_desc");
@@ -395,6 +411,229 @@ function preferences() {
         evidenceSet(rows.filter(row => /sabor|consistência/i.test(row.variavel)));
     }],
   ]);
+}
+
+const kowTopics = [
+  ["Consumo e escolha", [
+    ["frequencia-consumo", "Frequência de consumo"], ["perfil-demografico", "Perfil dos consumidores"],
+    ["barreiras", "Barreiras ao consumo"], ["criterios-escolha", "Critérios de escolha"],
+    ["motivacoes", "Motivações de consumo"], ["tipos-iogurte", "Tipos de iogurte"],
+    ["preferencias-textura", "Preferências de textura"], ["formas-consumo", "Formas de consumo"],
+    ["fontes-informacao", "Fontes de informação"],
+  ]],
+  ["Qualidade e inovação", [
+    ["qualidade-percebida", "Qualidade percebida"], ["interesse-inovacao", "Interesse em inovação"],
+    ["ingredientes-desejados", "Ingredientes desejados"],
+  ]],
+  ["Protótipo e análise", [
+    ["avaliacao-sensorial", "Avaliação sensorial"], ["ensaios-fisico-quimicos", "Ensaios físico-químicos"],
+    ["testes-associacao", "Testes de associação"],
+  ]],
+];
+const kowStates = {conferido: "Conferidos", aproximado: "Aproximados", conflitante: "Conflitantes"};
+const kowDims = {sexo: "Sexo", idade: "Faixa etária", residencia: "Residência", ocupacao: "Ocupação"};
+const kowNumber = new Intl.NumberFormat("pt-BR", {maximumFractionDigits: 6});
+const kn = value => value == null ? "—" : kowNumber.format(value);
+
+function kowReference(data) {
+  const {fonte, componentes, limitacoes} = data;
+  const survey = componentes.find(row => row.id === "questionario");
+  const panel = componentes.find(row => row.id === "sensorial");
+  return `<p>Amostra polonesa · <strong>${n(survey.n)} consumidores</strong> no questionário e
+    <strong>${n(panel.n)} avaliadores</strong> no painel sensorial.</p>` +
+    disclosure("Método, referência e licença", `
+      <p>${escape(fonte.referencia)}</p>
+      <p><a href="https://doi.org/${encodeURI(fonte.id)}">DOI ${escape(fonte.id)}</a>
+      · <a href="${escape(fonte.url_licenca)}">${escape(fonte.licenca)}</a></p>
+      ${fields(componentes.map(row => [row.nome_pt, row.descricao]))}
+      <ul>${limitacoes.map(text => `<li>${escape(text)}</li>`).join("")}</ul>`);
+}
+
+function kowalskaPreferences(target) {
+  target.innerHTML = `<div id="kow-referencia" aria-live="polite"></div>
+    <section class="surface">
+      <h2>Explorar resultados</h2>
+      <form id="kow-filtros" aria-label="Filtros de Kowalska">
+        <div class="filter-grid">
+          <label>Tema<select name="tema">${kowTopics.map(([group, topics]) =>
+            `<optgroup label="${escape(group)}">${topics.map(([id, title]) =>
+              `<option value="${id}">${escape(title)}</option>`).join("")}</optgroup>`).join("")}</select></label>
+          <label>Validação<select name="estado">${Object.entries(kowStates).map(([value, label]) =>
+            `<option value="${value}">${label}</option>`).join("")}</select></label>
+        </div>
+        <div class="filter-grid supplemental" id="kow-recortes" hidden></div>
+      </form>
+      <div class="supplemental" id="kow-resultados" aria-live="polite"></div>
+    </section>`;
+  const form = $("kow-filtros");
+  const recortes = $("kow-recortes");
+  const resultados = $("kow-resultados");
+  load($("kow-referencia"), async () => kowReference(await api("/kowalska/resumo")));
+  let resposta;
+  let filtros = {};
+  form.addEventListener("submit", event => event.preventDefault());
+  form.addEventListener("change", ({target: control}) => {
+    if (control.name === "tema" || control.name === "estado") {
+      filtros = {};
+      consultar();
+    } else {
+      if (control.name === "variavel") filtros = {};
+      filtros[control.name] = control.value;
+      renderizar(control.name);
+    }
+  });
+
+  function consultar() {
+    const rota = form.elements.tema.value;
+    const estado = form.elements.estado.value;
+    const query = new URLSearchParams({estado_validacao: estado, limite: "100"});
+    recortes.replaceChildren();
+    recortes.hidden = true;
+    let dados;
+    load(resultados, async () => {
+      dados = await api(`/kowalska/${rota}?${query}`);
+      return "";
+    }, () => {
+      resposta = dados;
+      renderizar();
+    });
+  }
+
+  function renderizar(foco) {
+    const rows = resposta.dados;
+    const rota = form.elements.tema.value;
+    const estado = form.elements.estado.value;
+    const selecionados = kowFilter(rows, filtros, recortes);
+    if (foco) form.elements[foco]?.focus();
+    resultados.innerHTML = kowRender(rota, estado, selecionados, resposta.conceitos);
+  }
+
+  consultar();
+}
+
+// Cada seletor deriva das categorias e dos estratos efetivamente devolvidos pela API.
+function kowFilter(rows, filtros, root) {
+  const controls = [];
+  const select = (name, label, items, unique = false) => {
+    const options = new Map(items.filter(Boolean).map(item => [item.id, item.nome_pt]));
+    if (options.size < (unique ? 1 : 2)) {
+      delete filtros[name];
+      return;
+    }
+    if (!options.has(filtros[name])) delete filtros[name];
+    const wrapper = document.createElement("label");
+    wrapper.textContent = label;
+    const campo = document.createElement("select");
+    campo.name = name;
+    campo.add(new Option("Todos", ""));
+    for (const [id, title] of options) campo.add(new Option(title, id));
+    campo.value = filtros[name] || "";
+    wrapper.append(campo);
+    controls.push(wrapper);
+  };
+  select("variavel", "Variável", rows.map(row => row.variavel));
+  const byVariable = rows.filter(row => !filtros.variavel || row.variavel?.id === filtros.variavel);
+  select("categoria", "Categoria", byVariable.map(row => row.categoria ??
+    row.base?.estratos.find(item => item.variavel_id === "produto")));
+  select("cruzamento", "Cruzamento publicado", byVariable.map(row => row.estratificacao));
+  const strata = byVariable.flatMap(row => row.base?.estratos.filter(item => kowDims[item.variavel_id]) ?? []);
+  if (strata.length) select("estrato", kowDims[strata[0].variavel_id], strata, true);
+  else delete filtros.estrato;
+  root.replaceChildren(...controls);
+  root.hidden = !controls.length;
+  return byVariable.filter(row =>
+    (!filtros.categoria || row.categoria?.id === filtros.categoria ||
+      row.base?.estratos.some(item => item.variavel_id === "produto" && item.id === filtros.categoria)) &&
+    (!filtros.cruzamento || row.estratificacao?.id === filtros.cruzamento) &&
+    (!filtros.estrato || row.base?.estratos.some(item => item.id === filtros.estrato)));
+}
+
+const kowOrigin = origem => [
+  origem.tabela ? `Tabela ${origem.tabela}` : origem.figura ? `Figura ${origem.figura}${origem.painel ?? ""}` : "Texto",
+  `p. ${origem.pagina_impressa}`,
+].join(" · ");
+const kowLabel = row => row.categoria?.nome_pt ?? row.variavel?.nome_pt ?? "Índice sensorial";
+const kowStratum = row => row.base.estratos.map(item => item.nome_pt).join(" · ") ||
+  (row.base.componente_id === "questionario" && row.base.n != null ? "Total" : "—");
+const kowBase = row => {
+  const {n: size, tipo_denominador: unit} = row.base;
+  return size == null ? "Indisponível" : `${kn(size)} ${unit}`;
+};
+const kowPercent = value => value == null ? "—" : `${kn(value)}%`;
+
+function kowTable(rota, rows) {
+  if (rota === "testes-associacao") {
+    const p = (value, limit) => limit == null ? kn(value) : `< ${kn(limit)}`;
+    return table(["Variável", "Cruzamento", "Coeficiente", "χ²", "gl", "p", "p Monte Carlo", "N", "Origem"], rows.map(row => [
+      row.variavel.nome_pt, row.estratificacao.nome_pt, `${row.tipo_coeficiente} · ${kn(row.coeficiente)}`,
+      kn(row.chi2), kn(row.gl), p(row.p, row.p_limite), p(row.p_mc, row.p_mc_limite),
+      kn(row.n), kowOrigin(row.origem),
+    ]), true);
+  }
+  if (rota === "avaliacao-sensorial") {
+    return table(["Atributo", "Nota publicada (pontos)", "Peso", "Índice recalculado", "Base", "Origem"], rows.map(row => [
+      kowLabel(row), kn(row.media ?? row.valor), kn(row.peso), kn(row.valor_recalculado),
+      kowBase(row), kowOrigin(row.origem),
+    ]), true);
+  }
+  if (rota === "ensaios-fisico-quimicos") {
+    return table(["Propriedade", "Produto ou condição", "Valor", "Desvio-padrão", "Unidade", "Base", "Origem"], rows.map(row => [
+      kowLabel(row), kowStratum(row), kn(row.media ?? row.valor), kn(row.desvio_padrao),
+      row.variavel.unidade, kowBase(row), kowOrigin(row.origem),
+    ]), true);
+  }
+  const measures = [
+    ["contagem", rota === "qualidade-percebida" ? "Marcações" : "Contagem publicada", kn],
+    ["pct_participantes", "% de participantes", kowPercent],
+    ["pct_marcacoes", "% de marcações", kowPercent],
+    ["pct_base_nao_explicitada", "% publicado · base indisponível", kowPercent],
+  ].filter(([key]) => rows.some(row => row[key] != null));
+  const cruzamento = rows.some(row => row.base.estratos.length);
+  return table(["Categoria", ...(cruzamento ? ["Estrato"] : []), ...measures.map(([, label]) => label),
+    "Base de participantes", ...(rota === "qualidade-percebida" ? ["Base de marcações"] : []), "Origem"], rows.map(row => [
+    kowLabel(row), ...(cruzamento ? [kowStratum(row)] : []),
+    ...measures.map(([key,, format]) => [row[key], format(row[key])]), kowBase(row),
+    ...(rota === "qualidade-percebida" ? [kn(row.base.n_marcacoes)] : []), kowOrigin(row.origem),
+  ]), true);
+}
+
+function kowChart(rota, estado, rows) {
+  if (estado === "conflitante" || ["testes-associacao", "ensaios-fisico-quimicos"].includes(rota)) return "";
+  const eligible = rows.filter(row => row.base.estratos.length === 0);
+  const available = eligible.length ? eligible : rows;
+  const first = available[0];
+  if (!first) return "";
+  const sensor = rota === "avaliacao-sensorial";
+  const [key, label] = sensor ? ["media", "Notas do painel · escala de 1 a 5"] :
+    first.pct_participantes != null ? ["pct_participantes", "Percentual de participantes"] :
+    first.pct_base_nao_explicitada != null ? ["pct_base_nao_explicitada", "Percentual publicado · base indisponível"] :
+    ["contagem", "Contagem publicada"];
+  const comparable = available.filter(row => (sensor || row.base.id === first.base.id) && Number.isFinite(row[key]));
+  if (comparable.length < 2 || (eligible.length === 0 && available.length !== comparable.length)) return "";
+  const unit = key.startsWith("pct_") ? "%" : sensor ? " pontos" : "";
+  const heading = `${label}${first.base.estratos.length ? " · " + kowStratum(first) : ""}`;
+  return `<h3>${escape(heading)}</h3><p class="note">Base: ${escape(kowBase(first))}
+    · ${escape(kowOrigin(first.origem))}</p>` + bars(comparable.map(row => ({
+    label: kowLabel(row), value: row[key], display: `${kn(row[key])}${unit}`, approx: estado === "aproximado",
+  })), heading, unit === "%" ? 100 : sensor ? 5 : undefined);
+}
+
+function kowRender(rota, estado, rows, conceitos = {}) {
+  const notes = [...new Map(rows.flatMap(row => row.ressalvas.map(note => [note.id, note]))).values()];
+  const contexto = rota === "interesse-inovacao" ? `<ul>${Object.values(conceitos).map(text =>
+    `<li>${escape(text)}</li>`).join("")}</ul>` : "";
+  if (!rows.length) {
+    const orientacao = {
+      "interesse-inovacao": "Selecione Conflitantes para consultar o percentual e as diferenças de descrição no artigo.",
+      "ingredientes-desejados": "Selecione Aproximados para consultar os percentuais da Figura 3. O artigo não informa o denominador.",
+    };
+    return contexto + empty((estado === "conferido" && orientacao[rota]) || noData);
+  }
+  const chart = kowChart(rota, estado, rows);
+  const details = kowTable(rota, rows);
+  return contexto + chart + (chart ? disclosure("Tabela de resultados", details) : details) +
+    (notes.length ? disclosure("Ressalvas e notas do artigo", `<ul>${notes.map(note =>
+      `<li><strong>${escape(note.tema)}</strong> · ${escape(note.detalhe)} (${escape(kowOrigin(note.origem))})</li>`).join("")}</ul>`) : "");
 }
 
 function conflictTable(rows, heading, pages, labels) {
@@ -457,15 +696,19 @@ const dictionary = {data: null, page:0};
 const priorityLabels = {
   analitico_prioritario:"Analítico prioritário", complementar:"Complementar", metodologico:"Metodológico", tecnico:"Técnico",
 };
+const sourceLabels = {pof: "POF/IBGE", freire: "Freire et al.", kowalska: "Kowalska et al."};
+
 function dictionaryView(data) {
   dictionary.data = data;
   dictionary.page = 0;
   const counts = data.resumo.por_prioridade;
   const bases = Object.entries(data.resumo.por_base).map(([base, count]) => {
     const tables = new Map(data.variaveis.filter(row => row.base === base).map(row => [row.tabela, row.total]));
-    const records = base === "pof" ? `${n(tables.get("aquisicoes"))} registros no recorte conservador e ${n(tables.get("classificacao_incerta"))} de classificação incerta` :
-      `${n([...tables.values()].reduce((sum, value) => sum + value, 0))} registros agregados ou documentais`;
-    return card(base === "pof" ? "POF/IBGE" : "Freire et al.", `${n(count)} campos`, records);
+    let records;
+    if (base === "pof") records = `${n(tables.get("aquisicoes"))} registros no recorte conservador e ${n(tables.get("classificacao_incerta"))} de classificação incerta`;
+    else if (base === "kowalska") records = `${n(tables.get("variavel"))} variáveis analíticas`;
+    else records = `${n([...tables.values()].reduce((sum, value) => sum + value, 0))} registros agregados ou documentais`;
+    return card(sourceLabels[base], `${n(count)} campos`, records);
   });
   return surface("Dicionário de variáveis", `<p class="muted">${n(data.resumo.campos)} campos em ${n(data.resumo.tabelas)} tabelas. Um campo em duas tabelas conta duas vezes.</p>
     <div id="inventario-fontes" class="metrics">${bases.join("")}</div>
@@ -473,7 +716,7 @@ function dictionaryView(data) {
       `<button type="button" data-prioridade="${key}" aria-pressed="false">${n(counts[key] ?? 0)} · ${label}</button>`).join("")}</div>
     <form id="catalogo-filtros" class="filter-grid supplemental">
       <label>Busca por nome<input name="busca" type="search" placeholder="Ex.: valor de aquisição"></label>
-      <label>Base<select name="base"><option value="">Todas</option>${Object.keys(data.resumo.por_base).map(base => `<option value="${escape(base)}">${base === "pof" ? "POF/IBGE" : "Freire et al."}</option>`).join("")}</select></label>
+      <label>Base<select name="base"><option value="">Todas</option>${Object.keys(data.resumo.por_base).map(base => `<option value="${escape(base)}">${escape(sourceLabels[base] ?? base)}</option>`).join("")}</select></label>
       <label>Tabela<select name="tabela"></select></label>
       <label>Dimensão<select name="dimensao"></select></label>
       <label>Prioridade<select name="prioridade"></select></label>
@@ -531,7 +774,12 @@ function dataTab(tab) {
       return data.bases.map(base => surface(base.nome, fields(tab === "fontes" ?
         [["Método",base.metodo],["Contribuição",base.contribuicao]] : [["Limitação",base.limite]]) +
         `<p class="supplemental"><a href="${escape(base.referencia)}">Consultar fonte original</a></p>`)).join("") +
-        (tab === "limites" ? surface("Como interpretar", '<p>As unidades de consumo da POF e os participantes de Freire pertencem a fontes distintas. Menções, aquisições e hipóteses de desenvolvimento têm interpretações próprias.</p>') : "");
+        (mode === "local" ? surface("Kowalska et al.", '<div id="kow-fonte-dados" aria-live="polite"></div>') : "") +
+        (tab === "limites" ? surface("Como interpretar", '<p>As unidades de consumo da POF e os participantes dos estudos científicos pertencem a fontes distintas. Menções, aquisições e hipóteses de desenvolvimento têm interpretações próprias.</p>') : "");
+    }, () => {
+      const conteudo = $("kow-fonte-dados");
+      if (conteudo) load(conteudo, async () => kowReference(await api("/kowalska/resumo")) +
+        '<p><a href="#preferencias-kowalska">Consultar resultados de Kowalska</a></p>');
     });
     return;
   }
@@ -621,6 +869,11 @@ $("reviews").addEventListener("submit", event => {
         n(row.ocorrencias_lexicais), n(row.denominador)])) +
       (result.limitacoes ?? []).map(text => `<p class="note supplemental">${escape(text)}</p>`).join("");
   }).finally(() => { button.disabled = false; });
+});
+$("preferencias-fontes").addEventListener("click", event => {
+  if (mode !== "local") return;
+  const source = event.target.closest("[data-fonte]")?.dataset.fonte;
+  if (source) location.hash = source === "kowalska" ? "preferencias-kowalska" : "preferencias";
 });
 $("dados-abas").addEventListener("click", event => {
   const tab = event.target.closest("[data-tab]")?.dataset.tab;

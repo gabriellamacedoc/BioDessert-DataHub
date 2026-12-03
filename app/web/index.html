@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAbUlEQVR4nGMQtTb8T0vMMLwtmHOkFgNTxQJsBpNrEYYFxBhOikUUW0DIEgZKDSdkCdUswGUJVS3AZsnQswDdEqqkIrpbgGwJ2Tl5cFtAzTxBcmlKVQuoUTYRVeHQ3AJSLMKbkymxCJfaoV/pAwDm+cMJPIl8swAAAABJRU5ErkJggg==">
   <title>BioDessert-DataHub | Frente C</title>
   <link rel="stylesheet" href="/static/style.css?v=6">
-  <script defer src="/static/site.js?v=6"></script>
+  <script defer src="/static/site.js?v=8"></script>
 </head>
 <body>
   <a class="skip" href="#conteudo">Ir para o conteúdo</a>
@@ -82,7 +82,11 @@
       </div>
     </section>
     <section class="page" id="preferencias" hidden>
-      <header class="page-heading"><p class="eyebrow">Freire et al. · Iogurte funcional</p><h1>Preferências dos consumidores</h1><p>Sabores, ingredientes e características sensoriais para investigar em sobremesas.</p></header>
+      <header class="page-heading"><h1>Preferências dos consumidores</h1><p>Consulte resultados sobre consumo, escolhas de produtos e avaliação sensorial.</p></header>
+      <div class="tabs" id="preferencias-fontes" role="group" aria-label="Fonte de preferências" data-local hidden>
+        <button type="button" data-fonte="freire" aria-pressed="true">Freire et al.</button>
+        <button type="button" data-fonte="kowalska" aria-pressed="false">Kowalska et al.</button>
+      </div>
       <div id="preferencias-corpo" class="page-flow"></div>
     </section>
     <section class="page" id="comportamento" hidden>
