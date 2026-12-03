@@ -1,12 +1,12 @@
 # BioDessert-DataHub
 
-Projeto de estágio da Frente C — Aquisição e Mercado. A plataforma explora aquisições, despesas e perfil socioeconômico das unidades de consumo na POF 2024–2025 do IBGE. As evidências de Freire e a análise de avaliações autorizadas continuam acessíveis.
+Projeto de estágio da Frente C — Aquisição e Mercado. A plataforma explora aquisições, despesas e perfil socioeconômico das unidades de consumo na POF 2024–2025 do IBGE. A área de preferências reúne evidências de Freire et al. e, no modo local, a pesquisa de Kowalska et al. sobre consumo, inovação e avaliação de iogurte.
 
 A [homologação 3.1.0](docs/homologacao-3.1.0.md) registra o estado da entrega. Para integrar outra frente, consulte o [guia da API](docs/guia-api-frente-c.md).
 
 ## Instalar
 
-Peça à responsável acesso ao [repositório privado](https://github.com/gabriellamacedoc/BioDessert-DataHub). Com Git e Python 3.14 instalados, execute:
+Use o [repositório do projeto](https://github.com/gabriellamacedoc/BioDessert-DataHub) e solicite à responsável os arquivos locais necessários. Com Git e Python 3.14 instalados, execute:
 
 ```sh
 git clone https://github.com/gabriellamacedoc/BioDessert-DataHub.git
@@ -44,7 +44,31 @@ Solicite à responsável a **cópia agregada autorizada de Freire** por um canal
 BIODESSERT_MODO=local .venv/bin/python -B -m uvicorn app.main:app --host 127.0.0.1 --port 8007
 ```
 
+Prepare também a [base local de Kowalska](#preparar-kowalska) para habilitar suas consultas.
+
 Abra o [dashboard](http://127.0.0.1:8007/), o [Swagger](http://127.0.0.1:8007/docs), o [ReDoc](http://127.0.0.1:8007/redoc) ou o [OpenAPI](http://127.0.0.1:8007/openapi.json).
+
+### Preparar Kowalska
+
+Solicite à responsável, por um canal restrito, a versão homologada de `kowalska.sqlite3` e `dicionario_de_dados.csv`. Coloque os dois arquivos em `data/kowalska/`. Solicite também o manifesto de hashes da entrega e compare os arquivos recebidos. No modo local, abra **Preferências → Kowalska** ou consulte [o resumo da pesquisa](http://127.0.0.1:8007/kowalska/resumo). O dicionário específico e a inclusão dos 106 campos no catálogo unificado dependem do CSV de metadados.
+
+Para reproduzir a extração, solicite o pacote restrito com `montar.py`, `dicionario.py`, `transcricao.txt`, `testes_associacao.txt` e `test_base.py`. Coloque esses arquivos em `data/kowalska/` e obtenha o PDF original pelo DOI. Execute a geração em um diretório de revisão antes de substituir os dois arquivos locais já homologados:
+
+```sh
+.venv/bin/python data/kowalska/montar.py caminho/para/793.pdf --destino data/kowalska/revisao
+```
+
+O gerador verifica o SHA-256 do PDF e monta a base a partir da transcrição conferida. A versão usada nesta entrega contém transcrições embutidas no código de carga e permanece no pacote restrito. O código versionado da API e do site contém a lógica de consulta e apresentação. A planilha do depósito de microdados fica fora da preparação da base.
+
+### Fonte, método e interpretação
+
+Kowalska MK, Sołtysiak H, Feszterova M, Turek P, Zbikowska A. *Evaluation of a New Dairy Product with Potential Functional Properties*. Acta Poloniae Pharmaceutica – Drug Research. 2024;81(5):793–811. Publicado on-line em 14 de fevereiro de 2025. DOI `10.32383/appdr/196513`. © 2024 Polish Pharmaceutical Society. Tradução de rótulos, transcrição de agregados, estruturação relacional e anotações de auditoria são adaptações locais. [Artigo](https://doi.org/10.32383/appdr/196513) · [Licença do artigo, CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
+
+A pesquisa reúne um questionário eletrônico voluntário com **1.002 consumidores da amostra polonesa** em maio–junho de 2021, um painel treinado com **35 avaliadores** de uma formulação e ensaios físico-químicos. O questionário reporta testes de qui-quadrado, V de Cramér ou Phi e valores p por Monte Carlo quando publicados. A amostra não sustenta inferências representativas da população polonesa ou brasileira. O painel descreve o protótipo avaliado. O interesse em inovação é declarado, e o artigo não observou compra efetiva.
+
+As Tabelas 1–8 fornecem percentuais por estrato publicado. A Tabela 9 distingue participantes de marcações, e a Figura 3 conserva percentuais com denominador não informado. Os resultados conflitantes são consultáveis com filtro explícito e ressalvas, entre elas a divergência das faixas etárias, os graus de liberdade da Tabela 8, o índice sensorial e a atribuição do pH 6,6. Consulte os estados e as bases antes de comparar valores.
+
+O depósito citado na p. 796 tem DOI `10.58116/UEK/PUBLZH` e licença própria **CC BY-NC-ND 4.0**, distinta da licença do artigo. [Ficha do depósito](https://uek.rodbuk.pl/dataset.xhtml?persistentId=doi%3A10.58116%2FUEK%2FPUBLZH)
 
 ## Reprodução da POF
 
@@ -66,9 +90,17 @@ O SQLite contém sete tabelas. `aquisicoes` reúne 20.130 registros de 74 códig
 
 ## Validação do dashboard
 
-Com a prévia local ativa em `127.0.0.1:8008`, execute `.venv/bin/python -B tests/verificar_dashboard.py` para validar a interface no Chrome. Caso o executável esteja em outro caminho, indique-o em `CHROME_BIN`. O teste usa subprocessos temporários para verificar o modo público e uma falha parcial. As capturas são gravadas na área local ignorada `data/previa-etapa5/`.
+Com a prévia local ativa em `127.0.0.1:8008`, execute `.venv/bin/python -B tests/verificar_dashboard.py` para validar a interface no Chrome. Caso o executável esteja em outro caminho, indique-o em `CHROME_BIN`. Use `BIODESSERT_SITE_URL` para indicar outra porta. O teste verifica desktop e celular, o contrato público por HTTP e as falhas parciais da POF e de Kowalska com subprocessos temporários. Para salvar capturas, configure `BIODESSERT_CAPTURAS` com um diretório local de sua escolha.
 
 ## API 3.1.0
+
+O OpenAPI expõe **54 operações no modo local** e **5 no modo público**. Com as três fontes preparadas, o catálogo local documenta **361 campos em 29 tabelas**.
+
+| Fonte | Tabelas | Campos do catálogo | Escopo |
+| --- | ---: | ---: | --- |
+| POF/IBGE | 7 | 67 | 20.130 aquisições do recorte conservador, 636 registros de classificação incerta e tabelas de apoio |
+| Freire et al. | 10 | 188 | 84 registros agregados ou documentais |
+| Kowalska et al. | 12 | 106 | 306 resultados agregados, 43 registros auxiliares e 24 variáveis analíticas |
 
 O Swagger apresenta as rotas e os filtros do modo selecionado. Parâmetros desconhecidos, repetidos e valores fora do domínio recebem HTTP 422. Combinações de valores válidos sem ocorrência recebem HTTP 200 com resultado vazio. A paginação usa ordenação determinística pelo identificador local.
 
@@ -80,7 +112,21 @@ A camada analítica local da POF está em `/pof/analitica/*` e distingue valor d
 
 A visão geral local está em `GET /frente-c/visao-geral`. O Swagger organiza as rotas em seis grupos da Frente C. O guia reúne consultas prontas, unidades, filtros e o mapeamento para o dashboard e exemplos de integração em Python e JavaScript. [Guia da API da Frente C](docs/guia-api-frente-c.md)
 
-Rotas de exploração local.
+### Rotas locais de Kowalska
+
+Todas usam `GET` e o prefixo `/kowalska`.
+
+| Área | Sufixos |
+| --- | --- |
+| Estudo | `/resumo`, `/metodologia`, `/perfil-demografico` |
+| Consumo e escolha | `/frequencia-consumo`, `/barreiras`, `/criterios-escolha`, `/motivacoes` |
+| Preferências | `/tipos-iogurte`, `/preferencias-textura`, `/formas-consumo`, `/fontes-informacao`, `/qualidade-percebida` |
+| Inovação e protótipo | `/interesse-inovacao`, `/ingredientes-desejados`, `/avaliacao-sensorial`, `/ensaios-fisico-quimicos` |
+| Estatística e documentação | `/testes-associacao`, `/dicionario`, `/auditoria` |
+
+As listas usam `limite`, `offset` e `ordem`. Os filtros por variável, categoria, estado, origem e estrato dependem da rota. Use uma dimensão demográfica publicada por consulta. Por exemplo, [consumo diário por sexo](http://127.0.0.1:8007/kowalska/frequencia-consumo?sexo=Woman&categoria=Every%20day&tabela=1) e [interesse em inovação com ressalvas](http://127.0.0.1:8007/kowalska/interesse-inovacao?estado_validacao=conflitante).
+
+### Outras rotas de exploração local
 
 | Rota | Uso |
 | --- | --- |
@@ -122,7 +168,7 @@ O IBGE identifica os downloads do FTP como públicos e descreve os microdados do
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-A suíte de homologação usa o SQLite da POF e a base de evidências locais. Confira o [relatório de homologação](docs/homologacao-3.1.0.md).
+A suíte de homologação usa as três bases locais. Com o pacote restrito de Kowalska e suas exportações conferidas em `data/kowalska/`, execute também `.venv/bin/python -m unittest discover -s data/kowalska -p 'test_*.py'`. Confira o [relatório de homologação](docs/homologacao-3.1.0.md).
 
 ## Autoria
 
