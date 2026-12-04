@@ -154,9 +154,9 @@ class TesteKowalska(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(set(catalogo["resumo"]["por_base"]), {base})
             status, catalogo = requisitar("/dicionario")
-            self.assertEqual((status, catalogo["resumo"]["campos"]), (200, 255))
+            self.assertEqual((status, catalogo["resumo"]["campos"]), (200, 423))
             status, frente = requisitar("/frente-c/visao-geral")
-            self.assertEqual((status, frente["fontes"][-1]["estado"]), (200, "indisponivel"))
+            self.assertEqual((status, next(f["estado"] for f in frente["fontes"] if f["id"] == "kowalska")), (200, "indisponivel"))
             self.assertEqual(requisitar("/openapi.json", aplicacao=criar_app("local"))[0], 200)
 
     def test_openapi_e_modo_publico(self):

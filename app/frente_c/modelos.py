@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Base = Literal["pof", "freire", "kowalska"]
+Base = Literal["pof", "freire", "kowalska", "fcq"]
 Tema = Literal["contexto_economico", "sabores", "ingredientes_funcionais",
                "motivacoes", "barreiras", "percepcoes", "consumo_declarado"]
 

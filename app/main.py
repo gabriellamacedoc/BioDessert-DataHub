@@ -11,6 +11,7 @@ from app.catalogo.rota import router as catalogo
 from app.contratos import Fontes, Preferencias
 from app.configuracao import Modo, modo_execucao, origens_cors
 from app.consulta.rotas import router as consultas
+from app.fcq.rotas import router as fcq
 from app.freire.rotas import router as freire
 from app.frente_c.rotas import router as frente_c
 from app.kowalska.rotas import router as kowalska
@@ -41,6 +42,7 @@ def criar_app(modo: Modo | None = None):
         app.include_router(consultas)
         app.include_router(freire)
         app.include_router(kowalska)
+        app.include_router(fcq)
         app.include_router(pof_analitica)
     if modo == "publico" and (origens := origens_cors()):
         app.add_middleware(CORSMiddleware, allow_origins=origens, allow_methods=["GET"])

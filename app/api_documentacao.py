@@ -101,6 +101,11 @@ def grupo(rota):
         return PREFERENCIAS
     if rota == "/avaliacoes":
         return COMPORTAMENTO
+    if rota.startswith("/fcq/"):
+        tema = rota.rsplit("/", 1)[1]
+        return VISAO if tema == "resumo" else COMPORTAMENTO if tema in {
+            "perfil-socioeconomico", "distribuicao-respostas", "ranking-dimensoes", "cruzamentos"
+        } else DADOS
     if rota.startswith("/kowalska/"):
         tema = rota.rsplit("/", 1)[1]
         return {"resumo": VISAO, "avaliacao-sensorial": PRODUTOS, "ensaios-fisico-quimicos": PRODUTOS,
@@ -125,7 +130,7 @@ def acesso(rota):
 
 
 def documentar_parametros(rota, operacao):
-    if rota.startswith("/kowalska/"):
+    if rota.startswith(("/kowalska/", "/fcq/")):
         return
     exemplo = QUERIES.get(rota, {})
     for parametro in operacao.get("parameters", []):
@@ -151,10 +156,11 @@ def organizar_openapi(app):
         schema = openapi_original()
         if schema.get("x-organizacao-frente-c"):
             return schema
-        exemplos_kowalska = {}
+        exemplos_locais = {}
         if app.state.modo == "local":
+            from app.fcq.rotas import exemplos as exemplos_fcq
             from app.kowalska.documentacao import exemplos
-            exemplos_kowalska = exemplos()
+            exemplos_locais = exemplos() | exemplos_fcq()
         for rota, metodos in schema["paths"].items():
             for operacao in metodos.values():
                 operacao["tags"] = [grupo(rota)]
@@ -174,8 +180,8 @@ def organizar_openapi(app):
                     documentar_vinculos(respostas["200"])
                 documentar_erros(respostas)
                 documentar_exemplo(rota, respostas["200"])
-                if rota in exemplos_kowalska:
-                    respostas["200"]["content"]["application/json"]["example"] = exemplos_kowalska[rota]
+                if rota in exemplos_locais:
+                    respostas["200"]["content"]["application/json"]["example"] = exemplos_locais[rota]
         schema["x-organizacao-frente-c"] = True
         return schema
 
@@ -203,6 +209,8 @@ def documentar_vinculos(resposta):
     resposta["links"] = {
         "indicadoresPof": {"operationRef": "#/paths/~1pof~1analitica~1indicadores/get",
                            "description": "Indicadores derivados da POF, com vínculos a tabelas e campos."},
+        "camposFCQ": {"operationRef": "#/paths/~1fcq~1dicionario/get",
+                      "description": "Campos físicos, visões e variáveis lógicas do FCQ."},
         "camposKowalska": {"operationRef": "#/paths/~1kowalska~1dicionario/get",
                            "description": "Campos técnicos e variáveis analíticas de Kowalska."},
         "indicadoresFreire": {"operationRef": "#/paths/~1freire~1indicadores/get",

@@ -11,6 +11,7 @@ from unittest.mock import patch
 from app.catalogo.servico import agregar_tabela
 from app.catalogo.modelos import Base, Variavel
 from app.catalogo import pof as catalogo_pof
+from app.fcq import repositorio as repositorio_fcq
 from app.kowalska import repositorio
 from app.main import criar_app
 from app.services import evidencias, pof
@@ -30,22 +31,25 @@ class TesteCatalogo(unittest.TestCase):
 
     def test_totais_esquema_e_contagens_dos_bancos(self):
         resumo = self.catalogo["resumo"]
-        self.assertEqual((resumo["tabelas"], resumo["campos"], len(self.campos)), (29, 361, 361))
-        self.assertEqual(resumo["por_base"], {"pof": 67, "freire": 188, "kowalska": 106})
+        self.assertEqual((resumo["tabelas"], resumo["campos"], len(self.campos)), (51, 529, 529))
+        self.assertEqual(resumo["por_base"], {"pof": 67, "freire": 188, "kowalska": 106, "fcq": 168})
         for propriedade, chave in (("dimensao", "por_dimensao"), ("prioridade", "por_prioridade")):
             self.assertEqual(resumo[chave], Counter(v[propriedade] for v in self.campos.values()))
         self.assertEqual(len(resumo["por_dimensao"]), 15)
         self.assertEqual(len(resumo["por_prioridade"]), 4)
 
         esperados = set()
-        for base, conexao in (("pof", pof.conectar()), ("kowalska", repositorio.conectar()),
+        for base, conexao in (("pof", pof.conectar()), ("kowalska", repositorio.conectar()), ("fcq", repositorio_fcq.conectar()),
                               ("freire", closing(sqlite3.connect(
             evidencias.BANCO.as_uri() + "?mode=ro", uri=True,
         )))):
             with conexao as db:
                 tabelas = [linha[0] for linha in db.execute(
-                    "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                    "SELECT name FROM sqlite_schema WHERE (type='table' OR (type='view' AND ?='fcq')) "
+                    "AND name NOT LIKE 'sqlite_%'", (base,)
                 )]
+                tipos_fcq = {(r["relacao"], r["campo"]): r["tipo_dado"]
+                             for r in repositorio_fcq.dicionario(db)} if base == "fcq" else {}
                 totais = {}
                 for tabela in tabelas:
                     colunas = {coluna[1]: coluna[2] for coluna in db.execute(f'PRAGMA table_info("{tabela}")')}
@@ -67,7 +71,7 @@ class TesteCatalogo(unittest.TestCase):
                                 zeros += valor == 0
                         with self.subTest(base=base, tabela=tabela, campo=campo):
                             ficha = self.campos[chave]
-                            self.assertEqual(ficha["tipo"], tipo)
+                            self.assertEqual(ficha["tipo"], tipos_fcq.get((tabela, campo), tipo))
                             self.assertEqual(ficha["total"], len(linhas))
                             self.assertEqual(ficha["preenchidos"], len(linhas) - nulos - vazios)
                             self.assertEqual(ficha["ausentes"], nulos + vazios)
@@ -84,7 +88,7 @@ class TesteCatalogo(unittest.TestCase):
                     self.assertEqual((totais["aquisicoes"], totais["classificacao_incerta"]), (20130, 636))
                 elif base == "freire":
                     self.assertEqual(sum(totais.values()), 84)
-                else:
+                elif base == "kowalska":
                     self.assertEqual((totais["resultado_agregado"], totais["teste_associacao"]), (273, 33))
         self.assertEqual(set(self.campos), esperados)
 

@@ -6,22 +6,26 @@ from typing import Literal
 
 from fastapi import HTTPException
 
-from app.catalogo import freire, kowalska, pof as catalogo_pof
+from app.catalogo import fcq, freire, kowalska, pof as catalogo_pof
 from app.catalogo.modelos import (
     Base, CategoriaAusencia, FiltrosCatalogo, RespostaCatalogo, ResumoCatalogo, Variavel,
 )
 from app.configuracao import Modo
+from app.fcq import repositorio as repositorio_fcq
 from app.kowalska import repositorio
 from app.services import evidencias, pof
 
 TABELAS = {Base.POF: catalogo_pof.TABELAS, Base.FREIRE: freire.TABELAS}
-FONTES = {Base.POF: pof.FONTE, Base.FREIRE: evidencias.FONTE, Base.KOWALSKA: repositorio.REFERENCIA}
+FONTES = {Base.POF: pof.FONTE, Base.FREIRE: evidencias.FONTE, Base.KOWALSKA: repositorio.REFERENCIA,
+          Base.FCQ: repositorio_fcq.REFERENCIA}
 TIPOS = {"TEXT", "INTEGER", "REAL"}
 
 
-def agregar_tabela(db, base, tabela, campos):
+def agregar_tabela(db, base, tabela, campos, tipos=None):
     # Os identificadores vêm exclusivamente dos catálogos estáticos.
     esquema = {linha[1]: linha[2] for linha in db.execute(f'PRAGMA table_info("{tabela}")')}
+    if tipos is not None:
+        esquema = {nome: tipos[nome] for nome, tipo in esquema.items()}
     medidas = ["count(*)"]
     for campo in campos:
         nome = campo.nome_tecnico
@@ -103,10 +107,24 @@ def consultar_catalogo(modo: Modo, filtros: FiltrosCatalogo) -> RespostaCatalogo
         except HTTPException as erro:
             if erro.status_code != 503 or filtros.base == Base.KOWALSKA:
                 raise
+    if modo == "local" and filtros.base in (None, Base.FCQ):
+        try:
+            with repositorio_fcq.conectar() as db:
+                grupos, tipos = fcq.tabelas(db)
+                campos_fcq = [campo for tabela, campos in selecionar_tabelas(grupos, filtros)
+                              for campo in agregar_tabela(db, Base.FCQ, tabela, campos, tipos[tabela])]
+                variaveis.extend(campos_fcq)
+        except HTTPException as erro:
+            if erro.status_code != 503 or filtros.base == Base.FCQ:
+                raise
+    relacoes = {(v.base, v.tabela) for v in variaveis}
+    visoes = sum(base == Base.FCQ and nome.startswith("v_fcq_") for base, nome in relacoes)
+    distinguir = any(v.base == Base.FCQ for v in variaveis)
     return RespostaCatalogo(
         variaveis=variaveis,
         resumo=ResumoCatalogo(
-            tabelas=len({(v.base, v.tabela) for v in variaveis}),
+            tabelas=len(relacoes), tabelas_fisicas=len(relacoes) - visoes if distinguir else None,
+            visoes=visoes if distinguir else None,
             campos=len(variaveis),
             por_base=dict(Counter(v.base for v in variaveis)),
             por_dimensao=dict(Counter(v.dimensao for v in variaveis)),

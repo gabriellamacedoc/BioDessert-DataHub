@@ -8,6 +8,7 @@ class Base(StrEnum):
     POF = "pof"
     FREIRE = "freire"
     KOWALSKA = "kowalska"
+    FCQ = "fcq"
 
 
 class Dimensao(StrEnum):
@@ -89,7 +90,9 @@ class Variavel(MetadadosCampo):
 
 
 class ResumoCatalogo(BaseModel):
-    tabelas: int
+    tabelas: int = Field(description="Contagem de relações no contrato original, incluindo visões quando presentes.")
+    tabelas_fisicas: int | None = Field(None, exclude_if=lambda v: v is None)
+    visoes: int | None = Field(None, exclude_if=lambda v: v is None)
     campos: int
     por_base: dict[Base, int]
     por_dimensao: dict[Dimensao, int]

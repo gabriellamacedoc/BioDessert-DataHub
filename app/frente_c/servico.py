@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 
+from app.fcq import repositorio as repositorio_fcq, servico as fcq
 from app.freire import servico as freire
 from app.freire.conteudo import LIMITACOES as LIMITACOES_FREIRE
 from app.frente_c.modelos import Cartao, Denominador, Fonte, Secao, VisaoGeral
@@ -189,11 +190,27 @@ def bloco_kowalska():
     )
 
 
+def fonte_fcq():
+    try:
+        with repositorio_fcq.conectar() as db:
+            db.execute("SELECT n_registros FROM v_fcq_qualidade_base").fetchall()
+        disponivel = True
+    except HTTPException as erro:
+        if erro.status_code != 503:
+            raise
+        disponivel = False
+    return Fonte(id="fcq", nome="FCQ Brazil — motivações gerais de escolha alimentar",
+                 referencia=repositorio_fcq.REFERENCIA, periodo_referencia="2019",
+                 dominio="Questionário local na região de Limeira, SP. Motivações gerais de escolha alimentar.",
+                 filtros_aplicados={}, estado="disponivel" if disponivel else "indisponivel",
+                 limitacoes=fcq.LIMITACOES)
+
+
 def consultar_visao_geral() -> VisaoGeral:
     fonte_pof, secao_pof = bloco_pof()
     fonte_freire, secoes_freire = blocos_freire()
     fonte_kowalska, secao_kowalska = bloco_kowalska()
-    fontes = [fonte_pof, fonte_freire, fonte_kowalska]
+    fontes = [fonte_pof, fonte_freire, fonte_kowalska, fonte_fcq()]
     if all(fonte.estado == "indisponivel" for fonte in fontes):
         raise HTTPException(503, "As fontes da visão geral estão indisponíveis.")
     return VisaoGeral(titulo="Visão geral da Frente C — Aquisição e Mercado",
