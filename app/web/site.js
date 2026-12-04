@@ -70,12 +70,12 @@ function table(headers, rows, sortable = false) {
   }).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
-function bars(rows, title, scaleMax) {
+function bars(rows, title, scaleMax, scaleMin = 0) {
   const available = rows.filter(row => Number.isFinite(row.value));
   if (!available.length) return empty("Nenhum valor disponível para o gráfico.");
   const max = scaleMax ?? Math.max(...available.map(row => row.value), 1e-9);
   return `<ul class="bar-chart" aria-label="${escape(title)}">${available.map(row => `<li class="${row.approx ? "approx" : ""}">
-    <span>${escape(row.label)}</span><span class="bar-track" aria-hidden="true"><span style="--width:${Math.max(0, row.value / max * 100).toFixed(2)}%"></span></span><strong>${escape(row.display)}</strong></li>`).join("")}</ul>`;
+    <span>${escape(row.label)}</span><span class="bar-track" aria-hidden="true"><span style="--width:${Math.max(0, (row.value - scaleMin) / (max - scaleMin) * 100).toFixed(2)}%"></span></span><strong>${escape(row.display)}</strong></li>`).join("")}</ul>`;
 }
 
 function card(title, value, description) {
@@ -93,7 +93,7 @@ function navigate() {
   const hash = location.hash.slice(1);
   if (hash === "conteudo") return;
   const page = hash === "preferencias-kowalska" ? "preferencias" :
-    hash === "avaliacoes" && mode === "local" ? "comportamento" :
+    (hash === "avaliacoes" || hash === "comportamento-fcq") && mode === "local" ? "comportamento" :
     Object.hasOwn(pages, hash) && (hash !== "oportunidades" || mode === "local") ? hash : "inicio";
   document.querySelectorAll(".page").forEach(section => { section.hidden = section.id !== page; });
   document.querySelectorAll("#navegacao a").forEach(link => {
@@ -102,6 +102,8 @@ function navigate() {
   });
   if (page === "preferencias") {
     preferences(mode === "local" && hash === "preferencias-kowalska" ? "kowalska" : "freire");
+  } else if (page === "comportamento") {
+    behavior(mode === "local" && hash === "comportamento-fcq" ? "fcq" : "freire");
   } else if (!loaded.has(page)) { loaded.add(page); pages[page](); }
   if (hash === "avaliacoes" && mode === "local") $("avaliacoes").open = true;
   $("conteudo").focus({preventScroll: true});
@@ -118,6 +120,12 @@ const byValue = (...fields) => (a, b) => {
 function home() {
   const target = $("visao");
   if (mode === "local") {
+    const inventario = $("fcq-inventario-inicio");
+    cached("/fcq/resumo").then(({inventario: acervo, qualidade}) => {
+      const bruta = qualidade.find(item => item.origem === "bruta");
+      const medias = qualidade.find(item => item.origem === "medias");
+      inventario.textContent = `${n(bruta.n_registros)} participantes na planilha bruta, ${n(bruta.n_registros)} registros brutos e ${n(medias.n_registros)} linhas de escores na planilha de médias. ${n(acervo.tabelas)} tabelas, ${n(acervo.visoes)} visões e ${n(acervo.campos_documentados)} campos documentados.`;
+    }).catch(() => { inventario.textContent = "Inventário local indisponível no momento."; });
     load(target, async () => {
       const result = await api("/frente-c/visao-geral");
       const first = ["contexto_economico", "sabores", "consumo_declarado"];
@@ -665,7 +673,18 @@ function demographic(rows) {
   }).join("");
 }
 
-function behavior() {
+let behaviorSource;
+
+function behavior(source) {
+  if (source === behaviorSource) return;
+  behaviorSource = source;
+  $("comportamento-fontes").querySelectorAll("button").forEach(button =>
+    button.setAttribute("aria-pressed", button.dataset.comportamentoFonte === source));
+  $("avaliacoes").hidden = mode !== "local" || source === "fcq";
+  if (source === "fcq") {
+    fcqExplorer($("comportamento-corpo"));
+    return;
+  }
   mountSections($("comportamento-corpo"), [
     ["Motivações de consumo", async () => '<p class="note">Menções declaradas. O símbolo ≈ sinaliza valor aproximado.</p>' +
       evidenceChart((await evidenceList("motivacoes")).slice().sort(byValue("valor_exato","valor_aproximado")), "Menções de motivações")],
@@ -683,6 +702,249 @@ function behavior() {
     ["Necessidades e percepções", async () => evidenceSet(mode === "local" ?
       await evidenceList("evidencias?dimensao=necessidades_e_percepcoes") : await evidenceList("qualitativas"))],
   ]);
+}
+
+const fcqAreas = {
+  ranking: "Motivações de escolha · ranking",
+  escores: "Distribuição dos escores por dimensão",
+  perfil: "Perfil socioeconômico",
+  questionario: "Questionário original",
+  respostas: "Distribuição das respostas por item",
+  estatisticas: "Estatísticas descritivas",
+  cruzamentos: "Cruzamentos exploratórios",
+  qualidade: "Qualidade dos dados",
+  metodologia: "Metodologia, referência e licença",
+};
+
+const fcqEstratos = {
+  sexo: "Sexo", faixa_etaria: "Faixa etária", estado_civil: "Estado civil",
+  filhos: "Filhos", escolaridade: "Escolaridade", renda: "Renda familiar",
+};
+
+const fcqPath = (rota, params = {}) => {
+  const query = new URLSearchParams(Object.entries(params).filter(([, valor]) => valor !== ""));
+  return "/fcq/" + rota + (query.size ? "?" + query : "");
+};
+
+const fcqNumero = v => v == null ? "—" : n(v);
+const fcqPercentual = v => v == null ? "—" : pct(v / 100);
+const fcqCelula = (v, formatar = fcqNumero) => [v, formatar(v)];
+const fcqGrupo = r => r.rotulo_pt ?? r.grupo ?? "Ausente";
+const fcqMedida = r => r.item?.enunciado_pt ?
+  `${r.item.coluna_original} · ${r.item.enunciado_pt} (vínculo aproximado)` :
+  r.item?.coluna_original ? `${r.item.coluna_original} · vínculo indisponível` :
+  r.dimensao ?? (r.medida === "idade" ? "Idade (anos)" : r.medida);
+
+function fcqTabelaEstatisticas(rows, cruzamentos = false, rotuloGrupo = r => r.grupo ?? "Ausente") {
+  return table(["Variável", ...(cruzamentos ? ["Estrato", "Grupo"] : []),
+    "Base", "Válidas", "Inválidas", "Ausentes", "Média", "Mediana", "DP amostral"], rows.map(r => [
+    fcqMedida(r), ...(cruzamentos ? [fcqEstratos[r.estrato], rotuloGrupo(r)] : []),
+    ...[r.n_base, r.n_validos, r.n_invalidos, r.n_ausentes, r.media, r.mediana,
+      r.desvio_padrao_amostral].map(v => fcqCelula(v)),
+  ]), true);
+}
+
+function fcqPaginador(resultado) {
+  if (resultado.total <= resultado.limite) return "";
+  const inicio = resultado.offset;
+  const fim = Math.min(inicio + resultado.limite, resultado.total);
+  return `<div class="pager"><button type="button" data-fcq-offset="${Math.max(0, inicio - resultado.limite)}" ${inicio ? "" : "disabled"}>Anterior</button>
+    <span>${n(inicio+1)}–${n(fim)} de ${n(resultado.total)}</span>
+    <button type="button" data-fcq-offset="${fim}" ${fim >= resultado.total ? "disabled" : ""}>Próxima</button></div>`;
+}
+
+function fcqExplorer(target) {
+  target.innerHTML = surface("FCQ Brazil", `
+    <p class="note">Amostra de conveniência de Limeira (SP), sem representatividade nacional. O FCQ avalia motivações gerais de escolha alimentar. Esses resultados não medem demanda, compra efetiva ou preferências específicas por lácteos.</p>
+    <form id="fcq-filtros" class="filter-grid" aria-label="Consultas FCQ Brazil">
+      <label>Consultar<select name="tema">${Object.entries(fcqAreas).map(([key, label]) => `<option value="${key}">${escape(label)}</option>`).join("")}</select></label>
+      <label hidden>Dimensão<select name="dimensao"></select></label>
+      <label hidden>Item<select name="item"></select></label>
+      <label hidden>Vínculo item–coluna<select name="estado_validacao"><option value="">Todos</option><option value="aproximado">Aproximado</option><option value="indisponivel">Indisponível</option></select></label>
+      <label hidden>Medida<select name="escopo"><option value="item_bruto">Itens brutos</option><option value="escore_depositado">Escores marginais</option><option value="perfil_bruto">Idade observada</option></select></label>
+      <label hidden>Estrato publicado<select name="estrato"><option value="">Todos separadamente</option>${Object.entries(fcqEstratos).map(([v, label]) => `<option value="${v}">${label}</option>`).join("")}</select></label>
+      <label hidden>Grupo<select name="grupo"></select></label>
+    </form>
+    <div id="fcq-painel" class="supplemental" aria-live="polite"></div>`);
+  const form = target.querySelector("form");
+  const c = Object.fromEntries([...form.querySelectorAll("select")].map(select => [select.name, select]));
+  const painel = target.querySelector("#fcq-painel");
+  let offset = 0;
+  let revisao = 0;
+
+  const lista = async (rota, params) => api(fcqPath(rota, params));
+  const catalogo = () => cached("/fcq/dicionario?limite=1");
+  const dimensoes = async (estrutura) => (await cached(fcqPath("dimensoes", {estrutura}))).dados;
+
+  const controlesVisiveis = () => {
+    const tema = c.tema.value;
+    const itens = tema === "respostas" || tema === "cruzamentos" ||
+      (tema === "estatisticas" && c.escopo.value === "item_bruto");
+    return {
+      dimensao: tema === "escores" || tema === "questionario",
+      item: itens,
+      estado_validacao: tema === "questionario" || tema === "cruzamentos",
+      escopo: tema === "estatisticas",
+      estrato: tema === "cruzamentos" || tema === "perfil",
+      grupo: tema === "cruzamentos" && !!c.estrato.value,
+    };
+  };
+
+  async function preparar(tema, visiveis, atual) {
+    const tarefas = [
+      visiveis.dimensao ? dimensoes(tema === "questionario" ? "original" : "depositada") : [],
+      visiveis.item ? catalogo() : null,
+      visiveis.grupo || tema === "cruzamentos" ? cached("/fcq/perfil-socioeconomico") : null,
+    ];
+    const [dim, dic, perfil] = await Promise.all(tarefas);
+    if (atual !== revisao) return null;
+    if (visiveis.dimensao) {
+      optionList(c.dimensao, dim.map(r => [r.id, r.nome_pt]));
+      if (tema === "escores" && !c.dimensao.value) c.dimensao.value = dim[0]?.id ?? "";
+    }
+    if (visiveis.item) {
+      optionList(c.item, dic.variaveis_logicas.filter(r => r.classe === "item_bruto").map(r => [r.id, r.nome_original]));
+      if (tema === "respostas" && !c.item.value) c.item.value = c.item.options[1]?.value ?? "";
+    }
+    if (visiveis.grupo) {
+      optionList(c.grupo, perfil.dados.filter(r => r.variavel_id === c.estrato.value)
+        .map(r => [r.grupo ?? "ausente", r.rotulo_pt ?? r.grupo ?? "Ausente"]));
+    }
+    return {dim, perfil: perfil?.dados ?? []};
+  }
+
+  async function render(tema, visiveis, base, inicio) {
+    const item = visiveis.item ? c.item.value : "";
+    const dimensao = visiveis.dimensao ? c.dimensao.value : "";
+    const estado = visiveis.estado_validacao ? c.estado_validacao.value : "";
+    const estrato = visiveis.estrato ? c.estrato.value : "";
+    const filtroGrupo = () => estrato && c.grupo.value ? {[estrato]: c.grupo.value} : {};
+    switch (tema) {
+      case "ranking": {
+        const {dados} = await lista("ranking-dimensoes");
+        return '<h3>Importância dos fatores · escala de 1 a 7</h3>' +
+          bars(dados.map(r => ({label: r.dimensao, value: r.media, display: fcqNumero(r.media)})),
+               "Médias dos escores depositados em escala de 1 a 7", 7, 1) +
+          '<div class="fcq-legenda-escala" aria-hidden="true"><span>1</span><span>7</span></div>' +
+          '<p class="note">Médias dos escores depositados. A base válida varia por dimensão e aparece na tabela.</p>' +
+          disclosure("Bases e percentuais por dimensão", table(
+            ["Dimensão", "Média", "Escores válidos", "Base total", "Ausentes", "% com escore ≥ 6"],
+            dados.map(r => [r.dimensao, ...[r.media, r.n_validos, r.n_base, r.n_ausentes].map(v => fcqCelula(v)),
+              fcqPercentual(r.pct_validos_6_ou_mais)]), true));
+      }
+      case "escores": {
+        if (!dimensao) return empty();
+        const [dist, resumo] = await Promise.all([
+          lista("escores-depositados", {dimensao}), lista("estatisticas-descritivas", {escopo: "escore_depositado", dimensao}),
+        ]);
+        const nome = base.dim.find(r => r.id === dimensao)?.nome_pt;
+        return '<p class="note">Escores marginais da planilha de médias. A base do percentual inclui os escores válidos da dimensão.</p>' +
+          fcqTabelaEstatisticas(resumo.dados.map(r => ({...r, dimensao: nome}))) +
+          disclosure("Frequências por valor de escore", table(["Escore", "Frequência", "% dos válidos"], dist.dados.map(r => [
+            r.valor_original == null ? "Ausente" : fcqCelula(r.valor_original), fcqCelula(r.n), fcqPercentual(r.pct_validos),
+          ]), true));
+      }
+      case "perfil": {
+        const {dados} = await lista("perfil-socioeconomico");
+        const rows = dados.filter(r => !estrato || r.variavel_id === estrato);
+        return '<p class="note">Percentuais sobre a planilha bruta. Grupos pequenos e complementares são omitidos; o código do XLS é preservado.</p>' +
+          table(["Variável", "Categoria", "Código", "N", "Base total", "% da base", "Validação"], rows.map(r => [
+            fcqEstratos[r.variavel_id], fcqGrupo(r), r.grupo, fcqCelula(r.n), fcqCelula(r.n_base),
+            fcqPercentual(r.pct_base), r.estado,
+          ]), true);
+      }
+      case "questionario": {
+        const [meta, resultado] = await Promise.all([
+          cached("/fcq/questionario"), lista("itens", {dimensao, estado_validacao: estado}),
+        ]);
+        return '<p class="note">' + escape(meta.mapa.map(r => `${r.n} vínculos ${r.estado_validacao === "aproximado" ? "aproximados" : "indisponíveis"}`).join(" · ")) + '</p>' +
+          table(["Ordem no PDF", "Item em português", "Original", "Coluna bruta", "Vínculo", "Página"],
+            resultado.dados.map(r => [r.ordem_pdf, r.enunciado_pt, r.enunciado_original,
+              r.coluna_original ?? "Indisponível", r.estado_validacao, r.pagina_pdf]), true) +
+          disclosure("Escala do questionário", fields(Object.entries(meta.escala)));
+      }
+      case "respostas": {
+        if (!item) return empty();
+        const r = await lista("distribuicao-respostas", {item});
+        const primeiro = r.dados[0];
+        if (!primeiro) return empty();
+        return `<h3>${escape(fcqMedida(primeiro))}</h3>
+          <p class="note">Base total: ${n(primeiro.n_base)} · Válidas: ${n(primeiro.n_validos)} · Inválidas: ${n(primeiro.n_invalidos)} · Ausentes: ${n(primeiro.n_ausentes)}.</p>` +
+          bars(r.dados.map(l => ({label: l.resposta, value: l.pct_validos, display: fcqPercentual(l.pct_validos)})),
+               "Distribuição percentual das respostas válidas", 100) +
+          disclosure("Frequências e percentuais válidos", table(["Escala", "Frequência", "% dos válidos"],
+            r.dados.map(l => [l.resposta, fcqCelula(l.n), fcqPercentual(l.pct_validos)]), true));
+      }
+      case "estatisticas": {
+        const r = await lista("estatisticas-descritivas", {escopo: c.escopo.value, item, limite: 20, offset: inicio});
+        const dim = c.escopo.value === "escore_depositado" ? await dimensoes("depositada") : [];
+        const rows = r.dados.map(l => ({...l, dimensao: dim.find(d => d.id === l.medida)?.nome_pt}));
+        return `<p class="note">${escape(r.denominador)}</p>` + fcqTabelaEstatisticas(rows) + fcqPaginador(r);
+      }
+      case "cruzamentos": {
+        const r = await lista("cruzamentos", {item, estado_validacao: estado, estrato, ...filtroGrupo(), limite: 20, offset: inicio});
+        const rotuloGrupo = linha => {
+          const perfil = base.perfil.find(p => p.variavel_id === linha.estrato && p.grupo === linha.grupo);
+          return perfil?.rotulo_pt ? `${perfil.rotulo_pt} (${linha.grupo})` : linha.grupo ?? "Ausente";
+        };
+        return `<p class="note">Cruzamentos exploratórios da planilha bruta. Um estrato por consulta. Grupos abaixo do limite e grupos complementares são omitidos. ${escape(r.denominador)}</p>` +
+          fcqTabelaEstatisticas(r.dados, true, rotuloGrupo) +
+          fcqPaginador(r);
+      }
+      case "qualidade": {
+        const [qual, audit] = await Promise.all([cached("/fcq/qualidade-dados"), cached("/fcq/auditoria")]);
+        return table(["Origem", "Registros", "Células", "Válidas", "Inválidas", "Ausentes", "Completos"],
+          qual.dados.map(r => [r.origem === "bruta" ? "Respostas brutas" : "Escores depositados",
+            ...[r.n_registros, r.n_celulas, r.n_validos, r.n_invalidos, r.n_ausentes, r.n_registros_completos].map(v => fcqCelula(v))])) +
+          `<p class="note">${escape(qual.incompatibilidade_planilhas)}</p>` +
+          disclosure("Observações da auditoria", table(["Tema", "Estado", "Ocorrências", "Ressalva"], audit.dados.map(r => [
+            r.tema, r.estado, fcqCelula(r.n_ocorrencias), r.descricao ?? "Contagem temática de ocorrências",
+          ])));
+      }
+      default: {
+        const meta = await cached("/fcq/metodologia");
+        return `<h3>${escape(meta.fonte.titulo)}</h3>
+          <p>${escape(meta.metodologia)}</p><p>${escape(meta.incompatibilidade_planilhas)}</p>
+          <p><a href="https://doi.org/${encodeURI(meta.fonte.doi)}">DOI ${escape(meta.fonte.doi)}</a>
+          · <a href="https://creativecommons.org/licenses/by/4.0/">${escape(meta.fonte.licenca)}</a></p>
+          <ul>${meta.referencias.map(r => `<li>${escape(r)}</li>`).join("")}</ul>
+          ${disclosure("Limitações e proteção de grupos", `<ul>${[...meta.limitacoes, meta.protecao_grupos]
+            .map(r => `<li>${escape(r)}</li>`).join("")}</ul>`)}`;
+      }
+    }
+  }
+
+  function atualizar() {
+    const atual = ++revisao;
+    const tema = c.tema.value;
+    const inicio = offset;
+    const visiveis = controlesVisiveis();
+    Object.entries(visiveis).forEach(([nome, visivel]) => { c[nome].parentElement.hidden = !visivel; });
+    load(painel, async () => {
+      const base = await preparar(tema, visiveis, atual);
+      return base ? render(tema, visiveis, base, inicio) : "";
+    });
+  }
+  form.addEventListener("submit", event => event.preventDefault());
+  form.addEventListener("change", ({target: control}) => {
+    offset = 0;
+    if (control.name === "estrato") c.grupo.value = "";
+    if (control.name === "tema") {
+      c.estrato.value = "";
+      c.grupo.value = "";
+      c.item.value = "";
+      c.dimensao.value = "";
+      c.estado_validacao.value = "";
+    }
+    atualizar();
+  });
+  painel.addEventListener("click", event => {
+    const button = event.target.closest("[data-fcq-offset]");
+    if (!button || button.disabled) return;
+    offset = Number(button.dataset.fcqOffset);
+    atualizar();
+  });
+  atualizar();
 }
 
 function opportunities() {
@@ -703,7 +965,7 @@ const dictionary = {data: null, page:0};
 const priorityLabels = {
   analitico_prioritario:"Analítico prioritário", complementar:"Complementar", metodologico:"Metodológico", tecnico:"Técnico",
 };
-const sourceLabels = {pof: "POF/IBGE", freire: "Freire et al.", kowalska: "Kowalska et al."};
+const sourceLabels = {pof: "POF/IBGE", freire: "Freire et al.", kowalska: "Kowalska et al.", fcq: "FCQ Brazil"};
 
 function dictionaryView(data) {
   dictionary.data = data;
@@ -714,10 +976,15 @@ function dictionaryView(data) {
     let records;
     if (base === "pof") records = `${n(tables.get("aquisicoes"))} registros no recorte conservador e ${n(tables.get("classificacao_incerta"))} de classificação incerta`;
     else if (base === "kowalska") records = `${n(tables.get("variavel"))} variáveis analíticas`;
-    else records = `${n([...tables.values()].reduce((sum, value) => sum + value, 0))} registros agregados ou documentais`;
+    else if (base === "fcq") {
+      const views = [...tables.keys()].filter(name => name.startsWith("v_fcq_")).length;
+      records = `${n(tables.size - views)} tabelas físicas · ${n(views)} visões · ${n(tables.get("fcq_variavel"))} campos lógicos`;
+    } else records = `${n([...tables.values()].reduce((sum, value) => sum + value, 0))} registros agregados ou documentais`;
     return card(sourceLabels[base], `${n(count)} campos`, records);
   });
-  return surface("Dicionário de variáveis", `<p class="muted">${n(data.resumo.campos)} campos em ${n(data.resumo.tabelas)} tabelas. Um campo em duas tabelas conta duas vezes.</p>
+  const relacoes = data.resumo.visoes == null ? `${n(data.resumo.tabelas)} tabelas` :
+    `${n(data.resumo.tabelas_fisicas)} tabelas físicas e ${n(data.resumo.visoes)} visões analíticas`;
+  return surface("Dicionário de variáveis", `<p class="muted">${n(data.resumo.campos)} campos em ${relacoes}. Um campo em duas relações conta duas vezes.</p>
     <div id="inventario-fontes" class="metrics">${bases.join("")}</div>
     <div class="actions" role="group" aria-label="Filtrar pela prioridade do campo">${Object.entries(priorityLabels).map(([key, label]) =>
       `<button type="button" data-prioridade="${key}" aria-pressed="false">${n(counts[key] ?? 0)} · ${label}</button>`).join("")}</div>
@@ -727,7 +994,10 @@ function dictionaryView(data) {
       <label>Tabela<select name="tabela"></select></label>
       <label>Dimensão<select name="dimensao"></select></label>
       <label>Prioridade<select name="prioridade"></select></label>
-    </form><div id="catalogo-resultados" class="supplemental" aria-live="polite"></div>`);
+    </form><div id="catalogo-resultados" class="supplemental" aria-live="polite"></div>
+    ${Object.hasOwn(data.resumo.por_base, "fcq") ? `<details id="fcq-campos-logicos" class="disclosure supplemental">
+      <summary>Campos lógicos e variáveis analíticas do FCQ</summary><div aria-live="polite"></div>
+    </details>` : ""}`);
 }
 function dictionaryInit() {
   const form = $("catalogo-filtros");
@@ -737,6 +1007,18 @@ function dictionaryInit() {
   optionList(inputs.prioridade, Object.entries(priorityLabels));
   dictionaryTables();
   dictionaryRender();
+  $("fcq-campos-logicos")?.addEventListener("toggle", event => {
+    const details = event.currentTarget;
+    if (!details.open || details.dataset.carregado) return;
+    load(details.querySelector("div"), async () => {
+      const {variaveis_logicas} = await cached("/fcq/dicionario?limite=1");
+      const classes = {perfil: "Perfil", item_bruto: "Resposta bruta", escore_depositado: "Escore analítico"};
+      return '<p class="note">Campos lógicos descrevem o perfil, as respostas e os escores. Campos técnicos do catálogo documentam o armazenamento e a procedência.</p>' +
+        table(["Campo original", "Variável", "Papel", "Unidade"], variaveis_logicas.map(row => [
+          row.nome_original, row.nome_pt, classes[row.classe], row.unidade,
+        ]), true);
+    }, () => { details.dataset.carregado = "sim"; });
+  });
 }
 function dictionaryTables() {
   const form = $("catalogo-filtros").elements;
@@ -876,6 +1158,11 @@ $("reviews").addEventListener("submit", event => {
         n(row.ocorrencias_lexicais), n(row.denominador)])) +
       (result.limitacoes ?? []).map(text => `<p class="note supplemental">${escape(text)}</p>`).join("");
   }).finally(() => { button.disabled = false; });
+});
+$("comportamento-fontes").addEventListener("click", event => {
+  if (mode !== "local") return;
+  const source = event.target.closest("[data-comportamento-fonte]")?.dataset.comportamentoFonte;
+  if (source) location.hash = source === "fcq" ? "comportamento-fcq" : "comportamento";
 });
 $("preferencias-fontes").addEventListener("click", event => {
   if (mode !== "local") return;

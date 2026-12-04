@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#153b31">
   <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAbUlEQVR4nGMQtTb8T0vMMLwtmHOkFgNTxQJsBpNrEYYFxBhOikUUW0DIEgZKDSdkCdUswGUJVS3AZsnQswDdEqqkIrpbgGwJ2Tl5cFtAzTxBcmlKVQuoUTYRVeHQ3AJSLMKbkymxCJfaoV/pAwDm+cMJPIl8swAAAABJRU5ErkJggg==">
   <title>BioDessert-DataHub | Frente C</title>
-  <link rel="stylesheet" href="/static/style.css?v=7">
-  <script defer src="/static/site.js?v=9"></script>
+  <link rel="stylesheet" href="/static/style.css?v=8">
+  <script defer src="/static/site.js?v=11"></script>
 </head>
 <body>
   <a class="skip" href="#conteudo">Ir para o conteúdo</a>
@@ -80,6 +80,21 @@
             </dl>
             <a href="https://doi.org/10.32383/appdr/196513">Consultar artigo de Kowalska et al.</a>
           </article>
+          <article class="card source-card" data-source="fcq">
+            <p class="eyebrow">FCQ Brazil · Motivações de escolha alimentar</p>
+            <h3 lang="en">Food Choice motives in a Brazilian sample - Food Choice Questionnaire</h3>
+            <p>Depósito de Diogo da Cunha, Unicamp, publicado em 2021. Pesquisa de Camila de Mello Marsola, Luís Miguel Cunha, Joana Pereira Carvalho-Ferreira e Diogo Thimoteo da Cunha, publicada em 2020.</p>
+            <p>Questionário presencial na região de Limeira, SP, em 2019, sobre critérios gerais de escolha de alimentos.</p>
+            <dl>
+              <dt>Dados usados</dt>
+              <dd>Perfil socioeconômico, respostas aos itens de escolha alimentar e escores marginais de oito dimensões, entre elas saúde, apelo sensorial, preço e conveniência.</dd>
+              <dt>Limitações</dt>
+              <dd>Amostra por conveniência, sem representação nacional. O estudo não mede escolhas específicas por lácteos, demanda ou compra efetiva. O vínculo dos escores depositados com os perfis não foi validado.</dd>
+            </dl>
+            <p id="fcq-inventario-inicio" data-local hidden aria-live="polite"></p>
+            <a href="https://doi.org/10.17632/4g5t95nnxf.2">Consultar depósito FCQ Brazil</a>
+            <a href="#comportamento-fcq" data-local hidden>Explorar resultados do FCQ</a>
+          </article>
         </div>
       </section>
       <div id="visao" class="page-flow" aria-live="polite"></div>
@@ -140,7 +155,11 @@
       <div id="preferencias-corpo" class="page-flow"></div>
     </section>
     <section class="page" id="comportamento" hidden>
-      <header class="page-heading"><p class="eyebrow">Freire et al. · Iogurte funcional</p><h1>Comportamento e percepções</h1><p>Explore o que os participantes declararam e as associações identificadas no corpus textual.</p></header>
+      <header class="page-heading"><h1>Comportamento e percepções</h1><p>Explore hábitos declarados, percepções e motivações de escolha alimentar por fonte.</p></header>
+      <div class="tabs" id="comportamento-fontes" role="group" aria-label="Fonte de comportamento" data-local hidden>
+        <button type="button" data-comportamento-fonte="freire" aria-pressed="true">Freire et al.</button>
+        <button type="button" data-comportamento-fonte="fcq" aria-pressed="false">FCQ Brazil</button>
+      </div>
       <div id="comportamento-corpo" class="page-flow"></div>
       <details id="avaliacoes" data-local hidden class="surface disclosure supplemental"><summary>Ferramenta complementar de análise de avaliações</summary>
         <p>Conta avaliações com menções e ocorrências lexicais em um lote informado. A saída descreve o lote e não integra as evidências científicas disponíveis.</p>

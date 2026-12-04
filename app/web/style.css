@@ -62,6 +62,8 @@ button:disabled{opacity:.55;cursor:default}
 .source-card dt{font-weight:700;color:var(--ink)}
 .source-card dd{margin:0 0 .65rem;overflow-wrap:anywhere}
 .source-card a{align-self:start;margin-top:auto;font-weight:650}
+.source-card a+a{margin-top:0}
+.fcq-legenda-escala{display:flex;justify-content:space-between;padding-left:45%;padding-right:3.1rem;color:var(--muted);font-size:.82rem}
 
 .note{border-left:3px solid #6f9b7d;padding-left:.65rem}
 .error{color:var(--danger);background:#fff6f2;padding:.7rem;border:1px solid #e6c5bd;border-radius:8px}
