@@ -42,7 +42,9 @@ Para recalcular as contagens e exportar o CSV completo a partir da raiz do proje
 .venv/bin/python -B -m scripts.exportar_catalogo
 ```
 
-O arquivo `data/dicionario_unificado.csv` tem uma linha por par tabela–campo, cabeçalho, codificação UTF-8 com BOM e a lista `categorias_ausencia` em JSON. A saída fica fora do Git e dos arquivos estáticos servidos pela API. A exportação lê os bancos indicados pela configuração local. Para reproduzir a versão auditada, use os bancos com os hashes do manifesto local.
+O arquivo `data/dicionario_unificado.csv` tem uma linha por combinação de base, relação e campo, com cabeçalho, codificação UTF-8 com BOM e a lista `categorias_ausencia` em JSON. No FCQ, o campo `limitacoes` começa com “Tabela SQLite.” ou “Visão SQLite.”, conforme o dicionário específico. A saída fica fora do Git e dos arquivos estáticos servidos pela API.
+
+Após preparar uma fonte ou atualizar seu catálogo, execute o comando acima para atualizar a cópia local. O gerador consulta o mesmo serviço da API local e exige a presença de todas as fontes registradas no catálogo antes de substituir o CSV. Se a consulta retornar somente parte das fontes, o comando termina com erro e preserva a exportação anterior. Para reproduzir a versão auditada, use os bancos com os hashes do manifesto local.
 
 ## Como ler uma ficha
 
@@ -111,7 +113,9 @@ A classificação incerta da POF mantém separadas as sobremesas cuja base láct
 | --- | ---: | ---: | ---: | ---: | ---: |
 | POF/IBGE | 67 | 15 | 9 | 18 | 25 |
 | Freire et al. | 188 | 13 | 21 | 135 | 19 |
+| Kowalska et al. | 106 | 19 | 0 | 46 | 41 |
+| FCQ Brazil | 168 | 0 | 0 | 134 | 34 |
 
-Em **Dados e metodologia → Dicionário**, os cartões mostram campos por fonte e distinguem os registros de aquisição da POF das fichas de evidência de Freire. Os filtros de prioridade aplicam a classificação existente. Os campos metodológicos sustentam a leitura de denominadores, aproximações e condições de coleta. Os campos técnicos preservam o vínculo e a rastreabilidade.
+Em **Dados e metodologia → Dicionário**, os cartões mostram os campos por fonte. Os filtros de prioridade aplicam a classificação existente. Os campos metodológicos sustentam a leitura de denominadores, aproximações e condições de coleta. Os campos técnicos preservam o vínculo e a rastreabilidade.
 
 Para selecionar sabores ou ingredientes para teste, consulte as menções de Freire junto à unidade e à referência. Para avaliar alcance econômico, compare categorias e formas de aquisição da POF. A combinação orienta hipóteses para teste sensorial e planejamento de pesquisa. Ainda faltam medidas de aceitação, intenção de compra e disposição a pagar para um protótipo definido. [Guia da API e contrato de evidências](guia-api-frente-c.md)

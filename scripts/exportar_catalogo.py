@@ -4,14 +4,23 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from app.catalogo.modelos import FiltrosCatalogo, ResumoCatalogo, Variavel
+from app.catalogo.modelos import Base, FiltrosCatalogo, ResumoCatalogo, Variavel
 from app.catalogo.servico import consultar_catalogo
 
 DESTINO = Path(__file__).resolve().parents[1] / "data" / "dicionario_unificado.csv"
 
 
+class CatalogoIncompletoError(RuntimeError):
+    """A consulta local retornou apenas parte das fontes configuradas."""
+
+
 def exportar(destino: Path = DESTINO) -> ResumoCatalogo:
     catalogo = consultar_catalogo("local", FiltrosCatalogo())
+    ausentes = set(Base).difference(catalogo.resumo.por_base)
+    if ausentes:
+        raise CatalogoIncompletoError(
+            f"Exportação interrompida. Fontes ausentes no catálogo local: {', '.join(sorted(ausentes))}."
+        )
     with NamedTemporaryFile(mode="w", encoding="utf-8-sig", newline="",
                             dir=destino.parent, delete_on_close=False) as arquivo:
         escritor = csv.DictWriter(arquivo, fieldnames=list(Variavel.model_fields))
@@ -26,6 +35,9 @@ def exportar(destino: Path = DESTINO) -> ResumoCatalogo:
 
 
 if __name__ == "__main__":
-    resumo = exportar()
+    try:
+        resumo = exportar()
+    except CatalogoIncompletoError as erro:
+        raise SystemExit(str(erro)) from erro
     print(f"{resumo.campos} campos exportados para {DESTINO}")
     print(resumo.model_dump_json(indent=2))

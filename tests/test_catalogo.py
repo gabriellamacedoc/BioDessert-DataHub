@@ -15,7 +15,7 @@ from app.fcq import repositorio as repositorio_fcq
 from app.kowalska import repositorio
 from app.main import criar_app
 from app.services import evidencias, pof
-from scripts.exportar_catalogo import exportar
+from scripts.exportar_catalogo import CatalogoIncompletoError, exportar
 from test_api import requisitar
 
 
@@ -39,15 +39,17 @@ class TesteCatalogo(unittest.TestCase):
         self.assertEqual(len(resumo["por_prioridade"]), 4)
 
         esperados = set()
+        relacoes = Counter()
         for base, conexao in (("pof", pof.conectar()), ("kowalska", repositorio.conectar()), ("fcq", repositorio_fcq.conectar()),
                               ("freire", closing(sqlite3.connect(
             evidencias.BANCO.as_uri() + "?mode=ro", uri=True,
         )))):
             with conexao as db:
-                tabelas = [linha[0] for linha in db.execute(
-                    "SELECT name FROM sqlite_schema WHERE (type='table' OR (type='view' AND ?='fcq')) "
-                    "AND name NOT LIKE 'sqlite_%'", (base,)
-                )]
+                tabelas = dict(db.execute(
+                    "SELECT name, type FROM sqlite_schema WHERE type IN ('table', 'view') "
+                    "AND name NOT LIKE 'sqlite_%'"
+                ))
+                relacoes.update(tabelas.values())
                 tipos_fcq = {(r["relacao"], r["campo"]): r["tipo_dado"]
                              for r in repositorio_fcq.dicionario(db)} if base == "fcq" else {}
                 totais = {}
@@ -91,6 +93,9 @@ class TesteCatalogo(unittest.TestCase):
                 elif base == "kowalska":
                     self.assertEqual((totais["resultado_agregado"], totais["teste_associacao"]), (273, 33))
         self.assertEqual(set(self.campos), esperados)
+        self.assertEqual(relacoes, {"table": 41, "view": 10})
+        self.assertEqual(resumo["tabelas_fisicas"], relacoes["table"])
+        self.assertEqual(resumo["visoes"], relacoes["view"])
 
     def test_ausencia_estrutural_indisponibilidade_e_zero(self):
         subgrupo = self.campos["pof", "produtos", "subgrupo_ibge"]
@@ -163,15 +168,38 @@ class TesteCatalogo(unittest.TestCase):
         with TemporaryDirectory() as pasta:
             caminho = Path(pasta) / "catalogo.csv"
             resumo = exportar(caminho)
+            self.assertTrue(caminho.read_bytes().startswith(b"\xef\xbb\xbf"))
             with caminho.open(encoding="utf-8-sig", newline="") as arquivo:
                 leitor = csv.DictReader(arquivo)
                 self.assertEqual(leitor.fieldnames, list(Variavel.model_fields))
                 linhas = list(leitor)
-            self.assertEqual(resumo.campos, len(linhas))
-            self.assertEqual({(v["base"], v["tabela"], v["nome_tecnico"]) for v in linhas}, set(self.campos))
+            self.assertEqual(resumo.model_dump(mode="json"), self.catalogo["resumo"])
+            chaves = [(v["base"], v["tabela"], v["nome_tecnico"]) for v in linhas]
+            self.assertEqual(len(linhas), resumo.campos)
+            self.assertEqual(len(chaves), len(set(chaves)))
+            self.assertEqual(set(chaves), set(self.campos))
             for linha in linhas:
                 chave = (linha["base"], linha["tabela"], linha["nome_tecnico"])
-                ficha = self.campos[chave]
-                self.assertEqual(linha["nome_amigavel"], ficha["nome_amigavel"])
-                self.assertEqual(int(linha["distintos"]), ficha["distintos"])
-                self.assertEqual(json.loads(linha["categorias_ausencia"]), ficha["categorias_ausencia"])
+                with self.subTest(campo=chave):
+                    for coluna, valor in self.campos[chave].items():
+                        if coluna == "categorias_ausencia":
+                            self.assertEqual(json.loads(linha[coluna]), valor)
+                        else:
+                            self.assertEqual(linha[coluna], "" if valor is None else str(valor), coluna)
+                    if chave[0] == "fcq":
+                        objeto = "Visão" if chave[1].startswith("v_fcq_") else "Tabela"
+                        self.assertTrue(linha["limitacoes"].startswith(f"{objeto} SQLite."))
+
+    def test_exportacao_incompleta_preserva_arquivo_anterior(self):
+        with TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "catalogo.csv"
+            anterior = b"catalogo anterior\r\n"
+            caminho.write_bytes(anterior)
+            for fonte in (repositorio, repositorio_fcq):
+                with self.subTest(fonte=fonte.__name__), patch.object(
+                    fonte, "DICIONARIO", Path(pasta) / "ausente.csv",
+                ):
+                    with self.assertRaisesRegex(CatalogoIncompletoError, "Fontes ausentes"):
+                        exportar(caminho)
+                    self.assertEqual(caminho.read_bytes(), anterior)
+                    self.assertEqual(list(Path(pasta).iterdir()), [caminho])
