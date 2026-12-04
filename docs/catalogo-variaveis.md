@@ -1,6 +1,6 @@
 # Catálogo de variáveis da Frente C
 
-O BioDessert-DataHub 3.1.0 documenta **361 pares tabela–campo em 29 tabelas**, com 67 campos da POF/IBGE, 188 de Freire et al. e 106 de Kowalska et al. O catálogo acrescenta metadados e estatísticas de coluna. Os nomes técnicos e valores dos bancos de origem são preservados.
+O BioDessert-DataHub 3.1.0 documenta **529 campos em 41 tabelas físicas e 10 visões**, com 67 campos da POF/IBGE, 188 de Freire et al., 106 de Kowalska et al. e 168 do FCQ Brazil. O catálogo acrescenta metadados e estatísticas de coluna. Os nomes técnicos e valores dos bancos de origem são preservados.
 
 ## Fontes e escopo
 
@@ -11,7 +11,9 @@ O BioDessert-DataHub 3.1.0 documenta **361 pares tabela–campo em 29 tabelas**,
 
 | Kowalska | *Acta Poloniae Pharmaceutica – Drug Research* 81(5), 793–811, volume de 2024 | Resultado agregado, teste, base, procedência ou anotação de auditoria | Local |
 
-O catálogo acompanha as colunas materializadas nos três SQLite. Os 106 campos técnicos, metodológicos ou de medida são distintos das 24 variáveis analíticas descritas em `/kowalska/dicionario`. [Artigo de Kowalska](https://doi.org/10.32383/appdr/196513) O pacote bruto da POF também contém campos e arquivos fora da aplicação, entre eles os pesos de replicação. Os 84 registros de Freire incluem uma ficha do estudo e 83 linhas agregadas ou documentais. [Manifesto POF](../recursos/pof/originais.json) · [Metodologia POF](metodologia-pof.md) · [Artigo de Freire](https://doi.org/10.1016/j.foodres.2025.117874)
+| FCQ Brazil | Mendeley Data v2, DOI `10.17632/4g5t95nnxf.2` | Perfil bruto, resposta por item, escores depositados, indicadores derivados e auditoria | Local |
+
+O catálogo acompanha as colunas materializadas nos quatro SQLite. Os 168 campos do FCQ incluem 90 campos de tabelas e 78 de visões. Seus 51 campos lógicos são descritos em `/fcq/dicionario`. Os 106 campos técnicos, metodológicos ou de medida são distintos das 24 variáveis analíticas descritas em `/kowalska/dicionario`. [Artigo de Kowalska](https://doi.org/10.32383/appdr/196513) O pacote bruto da POF também contém campos e arquivos fora da aplicação, entre eles os pesos de replicação. Os 84 registros de Freire incluem uma ficha do estudo e 83 linhas agregadas ou documentais. [Manifesto POF](../recursos/pof/originais.json) · [Metodologia POF](metodologia-pof.md) · [Artigo de Freire](https://doi.org/10.1016/j.foodres.2025.117874)
 
 ## Consultar e exportar
 
@@ -19,7 +21,7 @@ A rota [`GET /dicionario`](/dicionario) retorna `resumo` e `variaveis`. O Swagge
 
 | Filtro | Valores ou formato |
 |---|---|
-| `base` | `pof`, `freire`, `kowalska` |
+| `base` | `pof`, `freire`, `kowalska`, `fcq` |
 | `tabela` | Nome técnico exato, como `aquisicoes` ou `preferencias_sabores` |
 | `dimensao` | Código da dimensão temática, conforme a tabela abaixo |
 | `prioridade` | `analitico_prioritario`, `complementar`, `metodologico`, `tecnico` |
@@ -32,7 +34,7 @@ GET /dicionario?base=freire&tabela=preferencias_sabores&dimensao=preferencias_se
 
 O resumo conta campos e tabelas distintos na seleção autorizada e distribui os campos por base, dimensão e prioridade. Grupos sem resultados ficam fora das distribuições. Um filtro válido sem ocorrências retorna HTTP 200 e uma seleção vazia. Filtros inválidos, repetidos ou desconhecidos retornam 422. Uma base necessária à consulta que esteja indisponível ou incompatível retorna 503. Uma seleção de base única só consulta a base selecionada.
 
-No modo público, o endpoint consulta apenas o SQLite agregado de Freire. Uma seleção da POF ou de Kowalska nesse modo retorna vazio. Se Kowalska estiver indisponível no modo local, a consulta integrada continua com POF e Freire. As estatísticas internas da POF e o CSV completo ficam na área local. As rotas preexistentes mantêm seus contratos.
+No modo público, o endpoint consulta apenas o SQLite agregado de Freire. Uma seleção da POF, de Kowalska ou do FCQ nesse modo retorna vazio. Se Kowalska ou FCQ estiver indisponível no modo local, a consulta sem filtro mantém as outras fontes disponíveis. O campo legado `tabelas` conta relações. Com o FCQ na seleção, `tabelas_fisicas` e `visoes` informam os tipos separadamente. As estatísticas internas da POF e o CSV completo ficam na área local. As rotas preexistentes mantêm seus contratos.
 
 Para recalcular as contagens e exportar o CSV completo a partir da raiz do projeto:
 
@@ -46,7 +48,7 @@ O arquivo `data/dicionario_unificado.csv` tem uma linha por par tabela–campo, 
 
 - `base`, `tabela` e `nome_tecnico` formam a chave da ficha. A origem inclui `fonte` e `campo_original`. Em Freire, esse último aponta para a seção, figura, tabela ou metadado editorial associado à extração. Em um campo derivado, indica a transformação ou classificação de origem.
 - `nome_amigavel`, `descricao`, `tipo`, `unidade`, `dimensao` e `prioridade` permitem encontrar e comparar campos com o mesmo papel. O tipo é a declaração da coluna no SQLite.
-- `finalidade_analitica`, `aplicacao_frente_c` e `limitacoes` documentam como usar a informação. `nivel_acesso` indica `local` para POF e Kowalska ou `agregado_publico` para Freire. A ficha contém estatísticas da coluna, sem exemplos de valores de microdados.
+- `finalidade_analitica`, `aplicacao_frente_c` e `limitacoes` documentam como usar a informação. `nivel_acesso` indica `local` para POF, Kowalska e FCQ ou `agregado_publico` para Freire. A ficha contém estatísticas da coluna, sem exemplos de valores de microdados.
 - `total` é o número de linhas da tabela. `ausentes` soma `nulos` e `textos_vazios`. O texto é vazio se não sobram caracteres depois de remover, das extremidades, espaço, tabulação, quebras de linha, tabulação vertical, avanço de página e espaço inseparável. `preenchidos` é a diferença entre o total e os ausentes. `percentual_preenchimento` usa duas casas decimais e é nulo para tabela vazia.
 - `distintos` conta valores armazenados diferentes entre os preenchidos, com a semântica do SQLite. Nenhuma categoria, chave ou valor é normalizado para fazer essa contagem. `zeros_numericos` conta valor numérico igual a zero, que permanece entre os preenchidos. A contagem por coluna não deduplica chaves compostas.
 - `categorias_ausencia` e `motivo_ausencia` descrevem o significado contextual das ausências observadas. A classificação é no nível do campo e pode listar mais de uma causa possível, sem distribuir linhas por causa. Ausência estrutural decorre da aplicabilidade do instrumento ou da medida. Informação indisponível decorre da falta de valor acessível ou publicado. Também há anotação ausente, valor ignorado na fonte e causa indeterminada.
@@ -69,8 +71,8 @@ As estatísticas POF das fichas estão disponíveis na API local e no CSV comple
 |---|---:|---|
 | `analitico_prioritario` | 47 | Comparar categorias, aquisição e contexto. Selecionar hipóteses de sabores, ingredientes, motivações e barreiras. |
 | `complementar` | 30 | Contextualizar perfil, hábito, percepção, evidência qualitativa e classificações de apoio. |
-| `metodologico` | 199 | Documentar instrumentos, pesos, fontes, conflitos, cobertura e medidas indisponíveis. |
-| `tecnico` | 85 | Relacionar e rastrear registros. Estes campos ficam separados da leitura de mercado pelo filtro de prioridade. |
+| `metodologico` | 333 | Documentar instrumentos, pesos, fontes, conflitos, cobertura e medidas indisponíveis. |
+| `tecnico` | 119 | Relacionar e rastrear registros. Estes campos ficam separados da leitura de mercado pelo filtro de prioridade. |
 
 | Dimensão | Código | Campos |
 |---|---|---:|
@@ -87,8 +89,8 @@ As estatísticas POF das fichas estão disponíveis na API local e no CSV comple
 | Barreiras | `barreiras` | 3 |
 | Percepções | `percepcoes` | 28 |
 | Evidências qualitativas | `evidencias_qualitativas` | 3 |
-| Metodologia e qualidade | `metodologia_e_qualidade` | 199 |
-| Campos técnicos | `campos_tecnicos` | 85 |
+| Metodologia e qualidade | `metodologia_e_qualidade` | 333 |
+| Campos técnicos | `campos_tecnicos` | 119 |
 
 ## Interpretação científica
 

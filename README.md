@@ -1,6 +1,6 @@
 # BioDessert-DataHub
 
-Projeto de estágio da Frente C — Aquisição e Mercado. A plataforma explora aquisições, despesas e perfil socioeconômico das unidades de consumo na POF 2024–2025 do IBGE. A área de preferências reúne evidências de Freire et al. e, no modo local, a pesquisa de Kowalska et al. sobre consumo, inovação e avaliação de iogurte.
+Projeto de estágio da Frente C — Aquisição e Mercado. A plataforma reúne quatro fontes, com medidas e amostras próprias. **Aquisição e mercado** apresenta despesas e aquisições domiciliares da POF/IBGE. **Preferências** reúne as evidências de Freire e Kowalska sobre iogurte. **Comportamento e percepções** também apresenta o FCQ Brazil em modo local, com motivações gerais de escolha alimentar.
 
 A [homologação 3.1.0](docs/homologacao-3.1.0.md) registra o estado da entrega. Para integrar outra frente, consulte o [guia da API](docs/guia-api-frente-c.md).
 
@@ -44,7 +44,7 @@ Solicite à responsável a **cópia agregada autorizada de Freire** por um canal
 BIODESSERT_MODO=local .venv/bin/python -B -m uvicorn app.main:app --host 127.0.0.1 --port 8007
 ```
 
-Prepare também a [base local de Kowalska](#preparar-kowalska) para habilitar suas consultas.
+Prepare também as bases locais de [Kowalska](#preparar-kowalska) e [FCQ Brazil](#preparar-fcq-brazil) para habilitar suas consultas.
 
 Abra o [dashboard](http://127.0.0.1:8007/), o [Swagger](http://127.0.0.1:8007/docs), o [ReDoc](http://127.0.0.1:8007/redoc) ou o [OpenAPI](http://127.0.0.1:8007/openapi.json).
 
@@ -70,6 +70,29 @@ As Tabelas 1–8 fornecem percentuais por estrato publicado. A Tabela 9 distingu
 
 O depósito citado na p. 796 tem DOI `10.58116/UEK/PUBLZH` e licença própria **CC BY-NC-ND 4.0**, distinta da licença do artigo. [Ficha do depósito](https://uek.rodbuk.pl/dataset.xhtml?persistentId=doi%3A10.58116%2FUEK%2FPUBLZH)
 
+### Preparar FCQ Brazil
+
+Solicite à responsável, por um canal restrito, os arquivos homologados `fcq.sqlite3` e `dicionario_de_dados.csv`. Verifique os hashes informados na entrega e coloque os arquivos em `data/fcq/`. Os agregados dependem do SQLite. O dicionário específico e os 168 campos adicionados ao catálogo unificado também dependem do CSV de metadados.
+
+Para reconstruir a base, solicite pelo mesmo canal o pacote com `montar.py`, `exportar.py`, `esquema.sql`, `itens.tsv` e `test_base.py`. Obtenha os quatro arquivos do depósito pelo DOI. O gerador lê os XLS com pandas e xlrd e verifica os hashes dos originais. Ele foi validado com pandas 3.1.2, xlrd 2.0.2 e SQLite 3.50.4 com a função `sqrt()` disponível.
+
+```sh
+.venv/bin/python -m pip install pandas==3.1.2 xlrd==2.0.2
+.venv/bin/python data/fcq/montar.py caminho/para/os/originais --destino data/fcq/revisao
+```
+
+Compare a saída com a versão homologada antes de substituir o SQLite e o dicionário locais. A aplicação faz leitura do banco. A interface está em **Comportamento e percepções → FCQ Brazil**. O [guia da API FCQ](docs/fcq-api.md) descreve as rotas, os filtros e os denominadores.
+
+### Fonte e limites do FCQ
+
+Da Cunha, D. (2021). *Food Choice motives in a Brazilian sample - Food Choice Questionnaire*. Mendeley Data, v2, DOI `10.17632/4g5t95nnxf.2`, licença **CC BY 4.0**. A v1 é citada no artigo de dados e os quatro arquivos têm os mesmos hashes nas duas versões. O projeto usa traduções dos enunciados, estrutura relacional, anotações de auditoria e agregações exploratórias. [Depósito](https://doi.org/10.17632/4g5t95nnxf.2) · [Licença](https://creativecommons.org/licenses/by/4.0/)
+
+Marsola, C. M., Cunha, L. M., Carvalho-Ferreira, J. P. e da Cunha, D. T. (2020). *Factors Underlying Food Choice Motives in a Brazilian Sample: The Association with Socioeconomic Factors and Risk Perceptions about Chronic Diseases*. *Foods*, 9(8), 1114. Os mesmos autores documentam o depósito em *A dataset of food choice motives among adults consumers in Brazil: The use of Food Choice Questionnaire*, *Data in Brief*, 40, 107703, publicado on-line em 2021 com edição de 2022. [Artigo principal](https://doi.org/10.3390/foods9081114) · [Artigo de dados](https://doi.org/10.1016/j.dib.2021.107703)
+
+A pesquisa transversal recrutou por conveniência na região de Limeira, SP, em 2019, com questionário presencial em papel. Descreve motivações gerais de escolha alimentar. A amostra não representa o Brasil, e o instrumento não mede demanda, compra efetiva ou preferência específica por lácteos. As planilhas têm 525 linhas de dados cada, mas seus escores não se reproduzem por `Id` a partir da planilha bruta. A API apresenta os escores como marginais e usa a planilha bruta nos cruzamentos exploratórios.
+
+O perfil omite categorias com menos de cinco pessoas. Os cruzamentos omitem grupos com menos de cinco respostas válidas. Havendo omissão numa partição, aplica-se também supressão complementar ao menor grupo elegível, com desempate pelo código. A regra roda antes de filtros e paginação, deixando **756 dos 972 cruzamentos** consultáveis. A proteção reduz inferência por diferença, preservando as ressalvas sobre informação externa. As rotas FCQ são locais e entregam agregados. Arquivos originais, exportações individuais e SQLite ficam fora do Git.
+
 ## Reprodução da POF
 
 A revisão homologada corresponde aos hashes de 30/11/2026. O diagnóstico gera `data/pof_2024_2025/relatorio.md` e o manifesto necessário à construção. Se os arquivos do FTP mudarem, use uma cópia dos originais que corresponda ao manifesto versionado. [Originais do IBGE](https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2024_2025/Microdados/)
@@ -90,17 +113,18 @@ O SQLite contém sete tabelas. `aquisicoes` reúne 20.130 registros de 74 códig
 
 ## Validação do dashboard
 
-Com a prévia local ativa em `127.0.0.1:8008`, execute `.venv/bin/python -B tests/verificar_dashboard.py` para validar a interface no Chrome. Caso o executável esteja em outro caminho, indique-o em `CHROME_BIN`. Use `BIODESSERT_SITE_URL` para indicar outra porta. O teste verifica desktop e celular, o contrato público por HTTP e as falhas parciais da POF e de Kowalska com subprocessos temporários. Para salvar capturas, configure `BIODESSERT_CAPTURAS` com um diretório local de sua escolha.
+Com a prévia local ativa, execute `BIODESSERT_SITE_URL=http://127.0.0.1:8007 .venv/bin/python -B tests/verificar_dashboard.py` para validar a interface no Chrome. Caso o executável esteja em outro caminho, indique-o em `CHROME_BIN`. Use `BIODESSERT_SITE_URL` para indicar outra porta. O teste verifica desktop e celular, o contrato público por HTTP e as falhas parciais da POF, de Kowalska e do FCQ com subprocessos temporários. Para salvar capturas, configure `BIODESSERT_CAPTURAS` com um diretório local de sua escolha.
 
 ## API 3.1.0
 
-O OpenAPI expõe **54 operações no modo local** e **5 no modo público**. Com as três fontes preparadas, o catálogo local documenta **361 campos em 29 tabelas**.
+O OpenAPI expõe **68 operações no modo local** e **5 no modo público**. Com as quatro fontes preparadas, o catálogo local documenta **529 campos em 41 tabelas físicas e 10 visões analíticas**.
 
-| Fonte | Tabelas | Campos do catálogo | Escopo |
-| --- | ---: | ---: | --- |
-| POF/IBGE | 7 | 67 | 20.130 aquisições do recorte conservador, 636 registros de classificação incerta e tabelas de apoio |
-| Freire et al. | 10 | 188 | 84 registros agregados ou documentais |
-| Kowalska et al. | 12 | 106 | 306 resultados agregados, 43 registros auxiliares e 24 variáveis analíticas |
+| Fonte | Tabelas físicas | Visões | Campos | Dados usados |
+| --- | ---: | ---: | ---: | --- |
+| POF/IBGE | 7 | 0 | 67 | Aquisições, desembolso, forma de obtenção, geografia, renda e composição da UC. São 20.130 registros conservadores e 636 de classificação incerta, além das tabelas de apoio. |
+| Freire et al. | 10 | 0 | 188 | 84 registros sobre perfil, hábitos, sabores, ingredientes, motivações, barreiras e percepções de iogurte funcional, com 177 participantes. |
+| Kowalska et al. | 12 | 0 | 106 | 306 resultados agregados e 43 auxiliares sobre consumo, preferências, painel sensorial e ensaios físico-químicos. São 1.002 consumidores, 35 avaliadores e 24 variáveis analíticas no acervo. |
+| FCQ Brazil | 12 | 10 | 168 | Perfil, itens brutos, escores marginais e auditoria. São 525 linhas por planilha, 36 itens e oito dimensões depositadas. O dicionário distingue 51 campos lógicos dos 168 campos documentados, divididos em 90 de tabelas e 78 de visões. |
 
 O Swagger apresenta as rotas e os filtros do modo selecionado. Parâmetros desconhecidos, repetidos e valores fora do domínio recebem HTTP 422. Combinações de valores válidos sem ocorrência recebem HTTP 200 com resultado vazio. A paginação usa ordenação determinística pelo identificador local.
 
@@ -125,6 +149,10 @@ Todas usam `GET` e o prefixo `/kowalska`.
 | Estatística e documentação | `/testes-associacao`, `/dicionario`, `/auditoria` |
 
 As listas usam `limite`, `offset` e `ordem`. Os filtros por variável, categoria, estado, origem e estrato dependem da rota. Use uma dimensão demográfica publicada por consulta. Por exemplo, [consumo diário por sexo](http://127.0.0.1:8007/kowalska/frequencia-consumo?sexo=Woman&categoria=Every%20day&tabela=1) e [interesse em inovação com ressalvas](http://127.0.0.1:8007/kowalska/interesse-inovacao?estado_validacao=conflitante).
+
+### Rotas locais do FCQ Brazil
+
+As 14 consultas são GET sob `/fcq`. `/resumo`, `/metodologia`, `/questionario`, `/dimensoes` e `/itens` descrevem a pesquisa e o instrumento. `/perfil-socioeconomico`, `/distribuicao-respostas`, `/estatisticas-descritivas` e `/cruzamentos` ajudam a explorar respostas. `/escores-depositados` e `/ranking-dimensoes` expõem apenas agregados marginais. `/qualidade-dados`, `/dicionario` e `/auditoria` documentam qualidade e procedência. [Filtros e exemplos](docs/fcq-api.md)
 
 ### Outras rotas de exploração local
 
@@ -168,7 +196,7 @@ O IBGE identifica os downloads do FTP como públicos e descreve os microdados do
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-A suíte de homologação usa as três bases locais. Com o pacote restrito de Kowalska e suas exportações conferidas em `data/kowalska/`, execute também `.venv/bin/python -m unittest discover -s data/kowalska -p 'test_*.py'`. Confira o [relatório de homologação](docs/homologacao-3.1.0.md).
+A suíte de homologação usa as quatro bases locais. Com o pacote restrito de Kowalska e suas exportações conferidas em `data/kowalska/`, execute também `.venv/bin/python -m unittest discover -s data/kowalska -p 'test_*.py'`. Para o pacote FCQ, execute também `FCQ_ORIGINAIS=caminho/para/os/originais .venv/bin/python -m unittest discover -s data/fcq -p 'test_*.py'`. Confira o [relatório de homologação](docs/homologacao-3.1.0.md).
 
 ## Autoria
 
