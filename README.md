@@ -117,14 +117,15 @@ Com a prévia local ativa, execute `BIODESSERT_SITE_URL=http://127.0.0.1:8007 .v
 
 ## API 3.1.0
 
-O OpenAPI expõe **78 operações no modo local** e **5 no modo público**. Com as cinco fontes preparadas, o catálogo local documenta **860 campos em 74 tabelas físicas e 23 visões**. A fonte Amazon exige o SQLite local homologado. [API e metodologia da Amazon](docs/amazon-api.md).
+O OpenAPI expõe **78 operações no modo local** e **5 no modo público**. O catálogo homologado reúne **cinco fontes locais, 74 tabelas físicas, 23 visões e 860 pares relação–campo**. A homologação registrou **96 testes Python aprovados**. A fonte Amazon exige o SQLite local homologado. [API e metodologia da Amazon](docs/amazon-api.md).
 
-| Fonte | Tabelas físicas | Visões | Campos | Dados usados |
-| --- | ---: | ---: | ---: | --- |
-| POF/IBGE | 7 | 0 | 67 | Aquisições, desembolso, forma de obtenção, geografia, renda e composição da UC. São 20.130 registros conservadores e 636 de classificação incerta, além das tabelas de apoio. |
-| Freire et al. | 10 | 0 | 188 | 84 registros sobre perfil, hábitos, sabores, ingredientes, motivações, barreiras e percepções de iogurte funcional, com 177 participantes. |
-| Kowalska et al. | 12 | 0 | 106 | 306 resultados agregados e 43 auxiliares sobre consumo, preferências, painel sensorial e ensaios físico-químicos. São 1.002 consumidores, 35 avaliadores e 24 variáveis analíticas no acervo. |
-| FCQ Brazil | 12 | 10 | 168 | Perfil, itens brutos, escores marginais e auditoria. São 525 linhas por planilha, 36 itens e oito dimensões depositadas. O dicionário distingue 51 campos lógicos dos 168 campos documentados, divididos em 90 de tabelas e 78 de visões. |
+| Fonte | Tabelas físicas | Visões | Campos | Dados usados | Disponibilidade |
+| --- | ---: | ---: | ---: | --- | --- |
+| POF/IBGE | 7 | 0 | 67 | Aquisições, desembolso, forma de obtenção, geografia, renda e composição da UC. São 20.130 registros conservadores e 636 de classificação incerta, além das tabelas de apoio. | Local e público com agregados nacionais da POF. |
+| Freire et al. | 10 | 0 | 188 | 84 registros sobre perfil, hábitos, sabores, ingredientes, motivações, barreiras e percepções de iogurte funcional, com 177 participantes. | Local e público com resultados agregados de preferências e catálogo. |
+| Kowalska et al. | 12 | 0 | 106 | 306 resultados agregados e 43 auxiliares sobre consumo, preferências, painel sensorial e ensaios físico-químicos. São 1.002 consumidores, 35 avaliadores e 24 variáveis analíticas no acervo. | Somente local. |
+| FCQ Brazil | 12 | 10 | 168 | Perfil, itens brutos, escores marginais e auditoria. São 525 linhas por planilha, 36 itens e oito dimensões depositadas. O dicionário distingue 51 campos lógicos dos 168 campos documentados, divididos em 90 de tabelas e 78 de visões. | Somente local. |
+| Amazon Reviews 2023 | 33 | 13 | 331 | Características comerciais de anúncios e análise automatizada de atributos sensoriais e experiências de consumo relatadas em avaliações. | Somente local. |
 
 O Swagger apresenta as rotas e os filtros do modo selecionado. Parâmetros desconhecidos, repetidos e valores fora do domínio recebem HTTP 422. Combinações de valores válidos sem ocorrência recebem HTTP 200 com resultado vazio. A paginação usa ordenação determinística pelo identificador local.
 
