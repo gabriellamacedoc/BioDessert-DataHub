@@ -101,6 +101,13 @@ def grupo(rota):
         return PREFERENCIAS
     if rota == "/avaliacoes":
         return COMPORTAMENTO
+    if rota.startswith("/amazon/"):
+        tema = rota.rsplit("/", 1)[1]
+        if tema in {"produtos", "caracteristicas"}:
+            return MERCADO
+        if tema in {"avaliacoes", "percepcoes", "experiencias", "beneficios"}:
+            return COMPORTAMENTO
+        return VISAO if tema == "resumo" else DADOS
     if rota.startswith("/fcq/"):
         tema = rota.rsplit("/", 1)[1]
         return VISAO if tema == "resumo" else COMPORTAMENTO if tema in {
@@ -130,7 +137,7 @@ def acesso(rota):
 
 
 def documentar_parametros(rota, operacao):
-    if rota.startswith(("/kowalska/", "/fcq/")):
+    if rota.startswith(("/kowalska/", "/fcq/", "/amazon/")):
         return
     exemplo = QUERIES.get(rota, {})
     for parametro in operacao.get("parameters", []):
@@ -161,6 +168,10 @@ def organizar_openapi(app):
             from app.fcq.rotas import exemplos as exemplos_fcq
             from app.kowalska.documentacao import exemplos
             exemplos_locais = exemplos() | exemplos_fcq()
+        if app.state.modo == "publico":
+            bases = schema.get("components", {}).get("schemas", {}).get("Base", {}).get("enum", [])
+            if "amazon" in bases:
+                bases.remove("amazon")
         for rota, metodos in schema["paths"].items():
             for operacao in metodos.values():
                 operacao["tags"] = [grupo(rota)]
@@ -209,6 +220,8 @@ def documentar_vinculos(resposta):
     resposta["links"] = {
         "indicadoresPof": {"operationRef": "#/paths/~1pof~1analitica~1indicadores/get",
                            "description": "Indicadores derivados da POF, com vínculos a tabelas e campos."},
+        "camposAmazon": {"operationRef": "#/paths/~1amazon~1dicionario/get",
+                         "description": "Campos e visões do acervo local Amazon."},
         "camposFCQ": {"operationRef": "#/paths/~1fcq~1dicionario/get",
                       "description": "Campos físicos, visões e variáveis lógicas do FCQ."},
         "camposKowalska": {"operationRef": "#/paths/~1kowalska~1dicionario/get",

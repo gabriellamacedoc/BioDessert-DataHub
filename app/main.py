@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.amazon.rotas import router as amazon
 from app.api_documentacao import GRUPOS, organizar_openapi
 from app.catalogo.rota import router as catalogo
 from app.contratos import Fontes, Preferencias
@@ -30,7 +31,7 @@ def criar_app(modo: Modo | None = None):
     app = FastAPI(
         title="BioDessert-DataHub", version="3.1.0", openapi_tags=GRUPOS,
         description=("Frente C — indicadores da POF 2024–2025 e evidências de Freire. "
-                     + ("Modo local com filtros, registros detalhados e a fonte científica Kowalska." if modo == "local" else
+                     + ("Modo local com cinco fontes, filtros e registros detalhados." if modo == "local" else
                         "Modo público com tabela nacional fixa e arredondada.")),
     )
     app.state.modo = modo
@@ -43,6 +44,7 @@ def criar_app(modo: Modo | None = None):
         app.include_router(freire)
         app.include_router(kowalska)
         app.include_router(fcq)
+        app.include_router(amazon)
         app.include_router(pof_analitica)
     if modo == "publico" and (origens := origens_cors()):
         app.add_middleware(CORSMiddleware, allow_origins=origens, allow_methods=["GET"])

@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from app.amazon import repositorio as repositorio_amazon
 from app.fcq import repositorio as repositorio_fcq
 from app.frente_c import servico
 from app.frente_c.modelos import VisaoGeral
@@ -20,11 +21,11 @@ TEMAS = [
 
 
 class TesteFrenteC(unittest.TestCase):
-    def test_visao_geral_reutiliza_as_quatro_fontes_separadamente(self):
+    def test_visao_geral_reutiliza_as_cinco_fontes_separadamente(self):
         status, dados = requisitar(ROTA)
         self.assertEqual(status, 200)
         modelo = VisaoGeral.model_validate(dados)
-        self.assertEqual([f.id for f in modelo.fontes], ["pof", "freire", "kowalska", "fcq"])
+        self.assertEqual([f.id for f in modelo.fontes], ["pof", "freire", "kowalska", "fcq", "amazon"])
         self.assertEqual(modelo.fontes[0].filtros_aplicados, {"recorte": "conservador"})
         self.assertEqual(modelo.fontes[1].filtros_aplicados, {})
         self.assertEqual([s.tema for s in modelo.secoes], [
@@ -61,8 +62,12 @@ class TesteFrenteC(unittest.TestCase):
                     status, dados = requisitar(ROTA)
                     self.assertEqual(status, 200)
                     self.assertEqual([f["estado"] for f in dados["fontes"]],
-                                     ["indisponivel", "indisponivel", "disponivel", "disponivel"])
-                    with patch.object(repositorio, "BANCO", Path(ausente)), patch.object(repositorio_fcq, "BANCO", Path(ausente)):
+                                     ["indisponivel", "indisponivel", "disponivel", "disponivel", "disponivel"])
+                    with (
+                        patch.object(repositorio, "BANCO", Path(ausente)),
+                        patch.object(repositorio_fcq, "BANCO", Path(ausente)),
+                        patch.object(repositorio_amazon, "BANCO", Path(ausente)),
+                    ):
                         self.assertEqual(requisitar(ROTA)[0], 503)
             with patch.object(evidencias, "BANCO", Path(ausente)):
                 status, dados = requisitar(ROTA)
@@ -90,7 +95,7 @@ class TesteFrenteC(unittest.TestCase):
         status, dados, headers = requisitar("/dicionario", com_headers=True)
         self.assertEqual(status, 200)
         self.assertEqual(set(dados), {"variaveis", "resumo"})
-        self.assertEqual(dados["resumo"]["campos"], 529)
+        self.assertEqual(dados["resumo"]["campos"], 860)
         self.assertIn(b"</kowalska/dicionario>", headers[b"link"])
         self.assertIn(b"</pof/analitica/indicadores>", headers[b"link"])
         self.assertIn(b"</freire/indicadores>", headers[b"link"])

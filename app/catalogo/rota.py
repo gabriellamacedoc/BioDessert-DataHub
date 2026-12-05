@@ -28,8 +28,11 @@ def dicionario(request: Request, response: Response, filtros: Annotated[FiltrosC
     modo = request.app.state.modo
     resultado = consultar_catalogo(modo, filtros)
     if modo == "local":
+        if Base.AMAZON in resultado.resumo.por_base:
+            response.headers["Cache-Control"] = "no-store"
         destinos = {Base.POF: "/pof/analitica/indicadores", Base.FREIRE: "/freire/indicadores",
-                    Base.KOWALSKA: "/kowalska/dicionario", Base.FCQ: "/fcq/dicionario"}
+                    Base.KOWALSKA: "/kowalska/dicionario", Base.FCQ: "/fcq/dicionario",
+                    Base.AMAZON: "/amazon/dicionario"}
         vinculados = [f'<{request.scope.get("root_path", "")}{caminho}>; rel="related"'
                       for base, caminho in destinos.items() if filtros.base in (None, base)]
         response.headers["Link"] = ", ".join(vinculados)

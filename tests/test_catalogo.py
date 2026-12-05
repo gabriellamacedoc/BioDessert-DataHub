@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from app.amazon import repositorio as repositorio_amazon
 from app.catalogo.servico import agregar_tabela
 from app.catalogo.modelos import Base, Variavel
 from app.catalogo import pof as catalogo_pof
@@ -31,8 +32,8 @@ class TesteCatalogo(unittest.TestCase):
 
     def test_totais_esquema_e_contagens_dos_bancos(self):
         resumo = self.catalogo["resumo"]
-        self.assertEqual((resumo["tabelas"], resumo["campos"], len(self.campos)), (51, 529, 529))
-        self.assertEqual(resumo["por_base"], {"pof": 67, "freire": 188, "kowalska": 106, "fcq": 168})
+        self.assertEqual((resumo["tabelas"], resumo["campos"], len(self.campos)), (97, 860, 860))
+        self.assertEqual(resumo["por_base"], {"pof": 67, "freire": 188, "kowalska": 106, "fcq": 168, "amazon": 331})
         for propriedade, chave in (("dimensao", "por_dimensao"), ("prioridade", "por_prioridade")):
             self.assertEqual(resumo[chave], Counter(v[propriedade] for v in self.campos.values()))
         self.assertEqual(len(resumo["por_dimensao"]), 15)
@@ -41,7 +42,7 @@ class TesteCatalogo(unittest.TestCase):
         esperados = set()
         relacoes = Counter()
         for base, conexao in (("pof", pof.conectar()), ("kowalska", repositorio.conectar()), ("fcq", repositorio_fcq.conectar()),
-                              ("freire", closing(sqlite3.connect(
+                              ("amazon", repositorio_amazon.conectar()), ("freire", closing(sqlite3.connect(
             evidencias.BANCO.as_uri() + "?mode=ro", uri=True,
         )))):
             with conexao as db:
@@ -52,6 +53,10 @@ class TesteCatalogo(unittest.TestCase):
                 relacoes.update(tabelas.values())
                 tipos_fcq = {(r["relacao"], r["campo"]): r["tipo_dado"]
                              for r in repositorio_fcq.dicionario(db)} if base == "fcq" else {}
+                if base == "amazon":
+                    tipos_fcq = {(r["relacao"], r["variavel"]): r["tipo_sql"].split()[0]
+                                 for r in db.execute("SELECT relacao,variavel,tipo_sql FROM dicionario_dados")}
+                    tipos_fcq = {chave: "INTEGER" if tipo == "INT" else tipo for chave, tipo in tipos_fcq.items()}
                 totais = {}
                 for tabela in tabelas:
                     colunas = {coluna[1]: coluna[2] for coluna in db.execute(f'PRAGMA table_info("{tabela}")')}
@@ -93,7 +98,7 @@ class TesteCatalogo(unittest.TestCase):
                 elif base == "kowalska":
                     self.assertEqual((totais["resultado_agregado"], totais["teste_associacao"]), (273, 33))
         self.assertEqual(set(self.campos), esperados)
-        self.assertEqual(relacoes, {"table": 41, "view": 10})
+        self.assertEqual(relacoes, {"table": 74, "view": 23})
         self.assertEqual(resumo["tabelas_fisicas"], relacoes["table"])
         self.assertEqual(resumo["visoes"], relacoes["view"])
 
@@ -186,8 +191,8 @@ class TesteCatalogo(unittest.TestCase):
                             self.assertEqual(json.loads(linha[coluna]), valor)
                         else:
                             self.assertEqual(linha[coluna], "" if valor is None else str(valor), coluna)
-                    if chave[0] == "fcq":
-                        objeto = "Visão" if chave[1].startswith("v_fcq_") else "Tabela"
+                    if chave[0] in ("fcq", "amazon"):
+                        objeto = "Visão" if chave[1].startswith("v_") else "Tabela"
                         self.assertTrue(linha["limitacoes"].startswith(f"{objeto} SQLite."))
 
     def test_exportacao_incompleta_preserva_arquivo_anterior(self):

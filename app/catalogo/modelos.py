@@ -9,6 +9,7 @@ class Base(StrEnum):
     FREIRE = "freire"
     KOWALSKA = "kowalska"
     FCQ = "fcq"
+    AMAZON = "amazon"
 
 
 class Dimensao(StrEnum):

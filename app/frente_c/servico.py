@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 
+from app.amazon import repositorio as repositorio_amazon, servico as amazon
 from app.fcq import repositorio as repositorio_fcq, servico as fcq
 from app.freire import servico as freire
 from app.freire.conteudo import LIMITACOES as LIMITACOES_FREIRE
@@ -206,11 +207,28 @@ def fonte_fcq():
                  limitacoes=fcq.LIMITACOES)
 
 
+def fonte_amazon():
+    try:
+        with repositorio_amazon.conectar() as db:
+            inicio, fim = db.execute("SELECT min(data_utc),max(data_utc) FROM avaliacao").fetchone()
+        periodo = f"{inicio} a {fim}" if inicio and fim else None
+        disponivel = True
+    except HTTPException as erro:
+        if erro.status_code != 503:
+            raise
+        periodo = None
+        disponivel = False
+    return Fonte(id="amazon", nome="Amazon Reviews 2023 — Grocery & Gourmet Food",
+                 referencia=repositorio_amazon.REFERENCIA, periodo_referencia=periodo,
+                 dominio="Recorte histórico de anúncios e avaliações do marketplace.", filtros_aplicados={},
+                 estado="disponivel" if disponivel else "indisponivel", limitacoes=amazon.LIMITACOES)
+
+
 def consultar_visao_geral() -> VisaoGeral:
     fonte_pof, secao_pof = bloco_pof()
     fonte_freire, secoes_freire = blocos_freire()
     fonte_kowalska, secao_kowalska = bloco_kowalska()
-    fontes = [fonte_pof, fonte_freire, fonte_kowalska, fonte_fcq()]
+    fontes = [fonte_pof, fonte_freire, fonte_kowalska, fonte_fcq(), fonte_amazon()]
     if all(fonte.estado == "indisponivel" for fonte in fontes):
         raise HTTPException(503, "As fontes da visão geral estão indisponíveis.")
     return VisaoGeral(titulo="Visão geral da Frente C — Aquisição e Mercado",

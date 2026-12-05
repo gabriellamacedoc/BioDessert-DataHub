@@ -85,7 +85,7 @@ function card(title, value, description) {
 let mode = "publico";
 const pages = {
   inicio: home, mercado: market, preferencias: preferences, comportamento: behavior,
-  oportunidades: opportunities, dados: () => dataTab("fontes"),
+  oportunidades: opportunities, amazon: amazonPage, dados: () => dataTab("fontes"),
 };
 const loaded = new Set();
 
@@ -94,7 +94,7 @@ function navigate() {
   if (hash === "conteudo") return;
   const page = hash === "preferencias-kowalska" ? "preferencias" :
     (hash === "avaliacoes" || hash === "comportamento-fcq") && mode === "local" ? "comportamento" :
-    Object.hasOwn(pages, hash) && (hash !== "oportunidades" || mode === "local") ? hash : "inicio";
+    Object.hasOwn(pages, hash) && (!["oportunidades", "amazon"].includes(hash) || mode === "local") ? hash : "inicio";
   document.querySelectorAll(".page").forEach(section => { section.hidden = section.id !== page; });
   document.querySelectorAll("#navegacao a").forEach(link => {
     if (link.hash === "#" + page) link.setAttribute("aria-current", "page");
@@ -120,6 +120,13 @@ const byValue = (...fields) => (a, b) => {
 function home() {
   const target = $("visao");
   if (mode === "local") {
+    if (!document.querySelector('[data-source="amazon"]')) {
+      document.querySelector(".source-cards").insertAdjacentHTML("beforeend",
+        '<article class="card source-card" data-source="amazon"><h3>Amazon Reviews 2023</h3>' +
+        '<p>Recorte histórico de anúncios, relatos de consumo e percepções classificadas da categoria Grocery &amp; Gourmet Food.</p>' +
+        '<a href="https://amazon-reviews-2023.github.io/">Consultar fonte original</a> · ' +
+        '<a href="#amazon">Explorar a fonte local</a></article>');
+    }
     const inventario = $("fcq-inventario-inicio");
     cached("/fcq/resumo").then(({inventario: acervo, qualidade}) => {
       const bruta = qualidade.find(item => item.origem === "bruta");
@@ -961,11 +968,257 @@ function opportunities() {
   });
 }
 
+const amazonAreas = {
+  "Produtos e mercado": {
+    "Famílias por categoria":["produtos",{agrupar:"categoria"},"familias_n"],
+    "Famílias de anúncios":["produtos",{}], Marcas:["caracteristicas",{grupo:"marca",natureza:"projecao_original"}],
+    Fabricantes:["caracteristicas",{grupo:"fabricante",natureza:"projecao_original"}],
+    "Características comerciais":["caracteristicas",{tipo:"caracteristica"}],
+  },
+  "Características funcionais": {
+    "Ingredientes e composição":["caracteristicas",{tipo:"composicao"}],
+    "Alegações comerciais":["caracteristicas",{tipo:"alegacao"}], "Restrições alimentares":["caracteristicas",{tipo:"restricao"}],
+  },
+  "Avaliações dos consumidores": {
+    "Distribuição de notas":["avaliacoes",{},"avaliacoes_n"],
+    "Avaliações por família":["avaliacoes",{agrupar:"familia"}],
+    "Avaliações por ASIN":["avaliacoes",{agrupar:"variante"}], "Avaliações por ano":["avaliacoes",{agrupar:"ano"}],
+  },
+  "Percepções sensoriais": {"Percepções por atributo":["percepcoes",{},"avaliacoes_n"]},
+  "Comportamento e experiências de consumo": {
+    Recompra:["percepcoes",{atributo:"recompra"},"avaliacoes_n"],
+    "Recomendação":["percepcoes",{atributo:"recomendacao"},"avaliacoes_n"],
+    "Aceitação e rejeição":["percepcoes",{atributo:"aceitacao"},"avaliacoes_n"],
+    "Preço":["percepcoes",{atributo:"preco"},"avaliacoes_n"],
+    "Custo-benefício":["percepcoes",{atributo:"custo_beneficio"},"avaliacoes_n"],
+    "Reclamações e problemas":["experiencias",{tipo:"problemas_identificados"},"avaliacoes_n"],
+    "Sugestões de melhoria":["experiencias",{tipo:"sugestao_melhoria"},"avaliacoes_n"],
+    "Candidatos a benefícios adjudicados":["beneficios",{},"avaliacoes_n"],
+  },
+  "Qualidade dos dados e metodologia": {
+    Metodologia:["metodologia",{}], "Métricas de validação":["qualidade",{}],
+    "Cobertura de campos":["qualidade",{secao:"cobertura"}],
+    "Auditoria de polaridade":["qualidade",{secao:"auditoria_polaridade"}],
+  },
+};
+
+const amazonMetrics = {
+  familias:"Famílias candidatas", referencias_diretas:"Referências lácteas validadas",
+  referencias_com_alegacoes:"Referências validadas com alegações comerciais", avaliacoes_elegiveis:"Avaliações elegíveis",
+};
+const amazonTechnicalMetrics = {
+  produtos_revisados:"Anúncios revisados individualmente", avaliacoes:"Avaliações recuperadas",
+  avaliacoes_duplicadas:"Avaliações duplicadas exatas", variantes:"ASINs distintos observados",
+  avaliacoes_revisadas:"Avaliações revisadas individualmente", evidencias_etapa5:"Evidências automatizadas da etapa 5",
+  avaliacao_atributo:"Pares avaliação–atributo",
+};
+const amazonLabels = {
+  etapa2:"Referências da etapa 2", nova_com_rotulo_iogurte:"Novas com rótulo de iogurte",
+  nova_sem_rotulo_iogurte:"Novas sem rótulo de iogurte",
+  direto:"Referência láctea validada", adjacente:"Comparador", ambigua:"Ambígua",
+  excluido:"Excluída", pendente_automatica:"Triagem automatizada pendente",
+  alegacao_comercial:"Alegação comercial", alegacoes_comerciais:"Alegações comerciais",
+  projecao_original:"Campo original", extracao_literal:"Extração literal",
+  aceitacao:"Aceitação", beneficio_percebido:"Benefício percebido", consistencia:"Consistência",
+  custo_beneficio:"Custo-benefício", docura:"Doçura", preco:"Preço", reclamacao:"Reclamação",
+  recomendacao:"Recomendação", restricoes:"Restrições", creme_lacteo:"Creme lácteo",
+  sobremesa_lactea:"Sobremesa láctea", sobremesa_lactea_congelada:"Sobremesa láctea congelada",
+  panna_cotta:"Panna cotta", acucares:"Açúcares", adocantes:"Adoçantes", alergenicos:"Alergênicos",
+  proteina:"Proteína", porcao:"Porção", peso_volume:"Peso ou volume", prebioticos:"Prebióticos",
+  probioticos:"Probióticos", composicao:"Composição", restricao:"Restrição alimentar",
+  problemas_identificados:"Problemas identificados", sugestao_melhoria:"Sugestão de melhoria",
+  motivo_aceitacao:"Motivo de aceitação", motivo_rejeicao:"Motivo de rejeição",
+  motivo_nao_recompra:"Motivo de não recomprar", nao_avaliada:"Não avaliada",
+  sem_deteccao:"Sem detecção", contextual_e5:"Regras contextuais da etapa 5",
+  title:"Título", description:"Descrição", features:"Destaques do anúncio", details:"Detalhes do anúncio",
+  store:"Loja", price:"Preço anunciado",
+};
+const amazonLabel = value => Object.hasOwn(amazonLabels,value) ? amazonLabels[value] :
+  readable(value).replace(/^./u, c => c.toLocaleUpperCase("pt-BR"));
+const amazonHeaders = {
+  parent_asin:"ASIN da família", titulo:"Título do anúncio", categoria:"Categoria", loja:"Loja",
+  base:"Base alimentícia", estado:"Estado de curadoria", confianca:"Confiança da classificação",
+  alegacao:"Estado da alegação", tipo:"Tipo de informação", natureza:"Método de obtenção",
+  grupo:"Grupo", campo_origem:"Campo de origem", valor_json:"Valor registrado", trecho:"Trecho do anúncio",
+  familias_n:"Famílias", avaliacoes_n:"Avaliações", elegiveis_n:"Elegíveis", duplicadas_n:"Duplicadas exatas",
+  denominador_n:"Base da contagem", atributo:"Atributo", polaridade:"Polaridade automatizada",
+  tipo_relato:"Resultado da adjudicação", validade_clinica:"Eficácia clínica", resultado:"Resultado da auditoria",
+  metodo:"Método", versao_teste:"Versão do teste", tema:"Tema", arquivo:"Arquivo de origem",
+  decisoes_n:"Decisões", positivos_referencia:"Positivos de referência", positivos_previstos:"Positivos previstos",
+  vp:"Verdadeiros positivos", fp:"Falsos positivos", fn:"Falsos negativos", vn:"Verdadeiros negativos",
+  precisao_pct:"Precisão (%)", revocacao_pct:"Revocação (%)", f1_pct:"F1 (%)",
+  linha:"Linha de origem", versao:"Versão", indicador:"Indicador", dados_json:"Detalhes da cobertura",
+  antes_n:"Preenchidos antes", antes_pct:"Cobertura anterior (%)", depois_mesmo_recorte_n:"Preenchidos no mesmo recorte",
+  depois_mesmo_recorte_pct:"Cobertura no mesmo recorte (%)", catalogo_ampliado_n:"Preenchidos no catálogo ampliado",
+  catalogo_ampliado_pct:"Cobertura no catálogo ampliado (%)", estruturado_ampliado:"Estruturados no catálogo ampliado",
+  literal_etapa3_ampliado:"Literais da etapa 3 no catálogo ampliado",
+};
+const amazonScope = {
+  produtos:"Famílias de anúncios da curadoria",
+  caracteristicas:"Informações comerciais extraídas dos anúncios",
+  avaliacoes:"Avaliações recuperadas no recorte vinculado às famílias lácteas validadas",
+  percepcoes:"Avaliações elegíveis para a análise de texto no recorte lácteo",
+  experiencias:"Avaliações elegíveis para a análise de texto no recorte lácteo",
+  beneficios:"Avaliações com candidatos a benefícios adjudicados no recorte lácteo",
+  qualidade:"Registros da etapa e da amostra indicadas na consulta",
+};
+const amazonFilters = {
+  area:"Área", consulta:"Consulta", categoria:"Categoria", estado:"Estado da curadoria",
+  coorte:"Coorte", revisao:"Revisão individual", atributo:"Atributo", polaridade:"Polaridade",
+};
+
+function amazonValue(value) {
+  if (Array.isArray(value)) return value.map(amazonValue).join(" · ");
+  if (value && typeof value === "object") {
+    return Object.entries(value).map(([key, item]) =>
+      (amazonHeaders[key] ?? amazonLabel(key)) + " — " + amazonValue(item)).join(" · ");
+  }
+  if (typeof value === "number") return n(value);
+  if (typeof value === "boolean") return value ? "Sim" : "Não";
+  return value ?? "—";
+}
+
+function amazonCell(key, value, rota) {
+  if (value == null) return null;
+  if (key === "valor_json" || key === "dados_json") {
+    try { return amazonValue(JSON.parse(value)); }
+    catch { return value; }
+  }
+  if (typeof value === "number") return [value,n(value)];
+  if ((key === "grupo" && rota === "avaliacoes") ||
+      ["titulo","trecho","arquivo","loja","parent_asin"].includes(key)) return value;
+  return value.split(" | ").map(amazonLabel).join(" · ");
+}
+
+async function amazonDistribution(rota, query, pagina) {
+  if (!pagina.offset && pagina.total === pagina.dados.length) return pagina.dados;
+  const parametros = new URLSearchParams(query);
+  parametros.set("limite","100");
+  const distribuicao = [];
+  for (let offset = 0; offset < pagina.total; offset += 100) {
+    parametros.set("offset",String(offset));
+    const parte = await api("/amazon/" + rota + "?" + parametros);
+    distribuicao.push(...parte.dados);
+  }
+  return distribuicao;
+}
+
+function amazonPage() {
+  const alvo = $("amazon-corpo");
+  load(alvo, async () => {
+    const {indicadores} = await cached("/amazon/resumo");
+    const cartoes = grupo => '<div class="metrics">' +
+      Object.entries(grupo).map(([k,v]) => card(v,n(indicadores[k]),"")).join("") + '</div>';
+    const selects = Object.entries(amazonFilters).map(([k,v]) =>
+      '<label>' + escape(v) + '<select name="' + k + '"></select></label>').join("");
+    return surface("Panorama da curadoria", cartoes(amazonMetrics)) +
+      '<section class="surface"><form id="amazon-filtros" class="filter-grid" aria-label="Filtros da Amazon">' +
+      selects + '</form><div id="amazon-resultados" class="supplemental" aria-live="polite"></div></section>' +
+      disclosure("Processamento e revisão", cartoes(amazonTechnicalMetrics));
+  }, amazonExplorer);
+}
+
+async function amazonExplorer() {
+  const {opcoes} = await cached("/amazon/resumo");
+  const form = $("amazon-filtros");
+  const painel = $("amazon-resultados");
+  const f = form.elements;
+  const op = (select, values) => optionList(select, values.map(v => [v, amazonLabel(v)]));
+  for (const [nome, campo] of Object.entries({estado:"estados",coorte:"coortes",atributo:"atributos",polaridade:"polaridades"})) {
+    op(f[nome], opcoes[campo]);
+  }
+  optionList(f.revisao, [["revisada","Revisada individualmente"],["nao_revisada","Sem revisão individual"]]);
+  const campos = ["categoria","estado","coorte","revisao","atributo","polaridade"];
+  let offset = 0;
+  const areas = {"Comportamento e experiências de consumo":"Experiências de consumo",
+    "Qualidade dos dados e metodologia":"Qualidade e metodologia"};
+  f.area.replaceChildren(...Object.keys(amazonAreas).map(v => new Option(areas[v] ?? v,v)));
+  const escolha = () => amazonAreas[f.area.value][f.consulta.value];
+  function areaMudou() {
+    const consultas = {"Candidatos a benefícios adjudicados":"Benefícios adjudicados"};
+    f.consulta.replaceChildren(...Object.keys(amazonAreas[f.area.value]).map(v => new Option(consultas[v] ?? v,v)));
+    const rota = escolha()[0];
+    const produto = ["produtos","caracteristicas"].includes(rota);
+    op(f.categoria, opcoes[produto ? "categorias_produtos" : "categorias_avaliacoes"]);
+    if (f.area.value === "Percepções sensoriais") f.atributo.value = "sabor";
+  }
+  function render() {
+    const [rota, fixos, grafico] = escolha();
+    const produto = ["produtos","caracteristicas"].includes(rota);
+    const revisao = ["avaliacoes","percepcoes","experiencias","beneficios"].includes(rota);
+    const visiveis = {categoria:produto || revisao, estado:produto, coorte:revisao, revisao,
+      atributo:rota === "percepcoes" && !fixos.atributo, polaridade:rota === "percepcoes"};
+    const query = new URLSearchParams({limite:"12",offset:String(offset),...fixos});
+    const selecao = [];
+    for (const nome of campos) {
+      f[nome].closest("label").hidden = !visiveis[nome];
+      if (visiveis[nome] && f[nome].value) {
+        query.set(nome,f[nome].value);
+        selecao.push(amazonFilters[nome] + " — " + f[nome].selectedOptions[0].text);
+      }
+    }
+    const consulta = f.consulta.value;
+    load(painel, async () => {
+      if (rota === "metodologia") {
+        const m = await cached("/amazon/metodologia");
+        const periodo = m.periodo_inicio && m.periodo_fim ? m.periodo_inicio + " a " + m.periodo_fim : null;
+        return fields([["Origem","Amazon Reviews 2023 · Grocery & Gourmet Food"],["Período das avaliações",periodo]]) +
+          "<ul>" + m.limitacoes.map(x => "<li>" + escape(x) + "</li>").join("") +
+          '</ul><p><a href="/amazon/dicionario">Consultar dicionário local</a></p>';
+      }
+      const r = await api("/amazon/" + rota + "?" + query);
+      const contexto = '<h3>' + escape(consulta) + '</h3><p class="note">' +
+        escape(amazonScope[rota] + ". " + r.denominador) + "</p>" +
+        (selecao.length ? '<p class="muted">' + escape(selecao.join(" · ")) + "</p>" : "");
+      if (!r.dados.length) return contexto + empty();
+      const colunas = Object.keys(r.dados[0]);
+      const cabecalhos = colunas.map(k => {
+        if (k === "grupo" && rota === "avaliacoes") return {nota:"Nota em estrelas",familia:"ASIN da família",variante:"ASIN da variante",ano:"Ano"}[fixos.agrupar ?? "nota"];
+        if (k === "avaliacoes_n" && rota === "beneficios") return "Avaliações com candidatos";
+        return amazonHeaders[k] ?? amazonLabel(k);
+      });
+      const htmlTabela = table(cabecalhos,r.dados.map(row => colunas.map(k => amazonCell(k,row[k],rota))),true);
+      let htmlGrafico = "";
+      if (grafico) {
+        const distribuicao = await amazonDistribution(rota,query,r);
+        const titulo = "Distribuição completa da seleção";
+        htmlGrafico = '<details class="disclosure supplemental"' + (distribuicao.length <= r.limite ? " open" : "") +
+          '><summary>' + titulo + '</summary>' + bars(distribuicao.map(row => ({
+            label:["categoria","atributo","polaridade","estado","grupo","tipo","tipo_relato"]
+              .filter(k => row[k] != null).map(k => amazonLabel(row[k])).join(" · "),
+            value:row[grafico],display:n(row[grafico]) + (row.denominador_n ? " / " + n(row.denominador_n) : ""),
+          })),titulo) + '</details>';
+      }
+      const fim = r.offset + r.dados.length;
+      const anterior = '<button type="button" data-amazon-offset="' + Math.max(0,r.offset-r.limite) + '"' +
+        (r.offset ? "" : " disabled") + ">Anterior</button>";
+      const proximo = '<button type="button" data-amazon-offset="' + fim + '"' +
+        (fim >= r.total ? " disabled" : "") + ">Próxima</button>";
+      const paginas = r.total > r.limite ? '<div class="pager">' + anterior + "<span>" +
+        n(r.offset + 1) + "–" + n(fim) + " de " + n(r.total) + " linhas</span>" + proximo + "</div>" : "";
+      const quantidade = '<p class="muted">' + n(r.total) + " linhas na tabela para a seleção</p>";
+      return contexto + htmlGrafico + quantidade + htmlTabela + paginas;
+    });
+  }
+  form.addEventListener("submit", event => event.preventDefault());
+  form.addEventListener("change", event => {
+    offset = 0;
+    if (event.target === f.area) areaMudou();
+    render();
+  });
+  painel.addEventListener("click", event => {
+    const alvo = event.target.closest("[data-amazon-offset]");
+    if (alvo) {offset = Number(alvo.dataset.amazonOffset);render();}
+  });
+  areaMudou();
+  render();
+}
+
 const dictionary = {data: null, page:0};
 const priorityLabels = {
   analitico_prioritario:"Analítico prioritário", complementar:"Complementar", metodologico:"Metodológico", tecnico:"Técnico",
 };
-const sourceLabels = {pof: "POF/IBGE", freire: "Freire et al.", kowalska: "Kowalska et al.", fcq: "FCQ Brazil"};
+const sourceLabels = {pof: "POF/IBGE", freire: "Freire et al.", kowalska: "Kowalska et al.", fcq: "FCQ Brazil", amazon: "Amazon Reviews 2023"};
 
 function dictionaryView(data) {
   dictionary.data = data;
@@ -979,6 +1232,9 @@ function dictionaryView(data) {
     else if (base === "fcq") {
       const views = [...tables.keys()].filter(name => name.startsWith("v_fcq_")).length;
       records = `${n(tables.size - views)} tabelas físicas · ${n(views)} visões · ${n(tables.get("fcq_variavel"))} campos lógicos`;
+    } else if (base === "amazon") {
+      const views = [...tables.keys()].filter(name => name.startsWith("v_")).length;
+      records = n(tables.size - views) + " tabelas físicas · " + n(views) + " visões";
     } else records = `${n([...tables.values()].reduce((sum, value) => sum + value, 0))} registros agregados ou documentais`;
     return card(sourceLabels[base], `${n(count)} campos`, records);
   });
@@ -1234,6 +1490,13 @@ async function start() {
     $("modo").textContent = "Acesso não confirmado";
   }
   document.querySelectorAll("[data-local]").forEach(node => { node.hidden = mode !== "local"; });
+  if (mode === "local") {
+    $("navegacao").insertAdjacentHTML("beforeend", '<a href="#amazon">Amazon Reviews 2023</a>');
+    $("conteudo").insertAdjacentHTML("beforeend", '<section class="page" id="amazon" hidden>' +
+      '<header class="page-heading"><h1>Amazon Reviews 2023</h1>' +
+      '<p>Anúncios e avaliações históricas do marketplace. Preços em USD e polaridade predominantemente automatizada.</p></header>' +
+      '<div id="amazon-corpo" class="page-flow" aria-live="polite"></div></section>');
+  }
   window.addEventListener("hashchange", navigate);
   navigate();
 }

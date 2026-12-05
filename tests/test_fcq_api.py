@@ -37,7 +37,7 @@ class TesteAPI_FCQ(unittest.TestCase):
         self.assertEqual(len(metodo["arquivos"]), 4)
         self.assertEqual(set(metodo["escala"]), set("1234567"))
         espec = requisitar("/openapi.json")[1]
-        self.assertEqual(sum(len(ops) for ops in espec["paths"].values()), 68)
+        self.assertEqual(sum(len(ops) for ops in espec["paths"].values()), 78)
         self.assertEqual({r.removeprefix(ROTA) for r in espec["paths"] if r.startswith(ROTA)}, ROTAS)
         for rota in ROTAS:
             operacao = espec["paths"][ROTA + rota]["get"]
@@ -138,7 +138,7 @@ class TesteAPI_FCQ(unittest.TestCase):
         self.assertEqual((catalogo["total"], len(catalogo["variaveis_logicas"])), (168, 51))
         self.assertEqual(consultar("dicionario", objeto="view")[1]["total"], 78)
         self.assertEqual(consultar("dicionario", objeto="table")[1]["total"], 90)
-        self.assertEqual(requisitar("/dicionario")[1]["resumo"]["campos"], 529)
+        self.assertEqual(requisitar("/dicionario")[1]["resumo"]["campos"], 860)
 
     def test_banco_ausente_e_somente_leitura(self):
         with repositorio.conectar() as db, self.assertRaises(sqlite3.OperationalError):
@@ -146,12 +146,12 @@ class TesteAPI_FCQ(unittest.TestCase):
         with TemporaryDirectory() as temp, patch.object(repositorio, "BANCO", Path(temp) / "ausente.sqlite3"):
             self.assertEqual(consultar("resumo")[0], 503)
             self.assertEqual(requisitar("/dicionario", query="base=fcq")[0], 503)
-            self.assertEqual(requisitar("/dicionario")[1]["resumo"]["campos"], 361)
+            self.assertEqual(requisitar("/dicionario")[1]["resumo"]["campos"], 692)
             status, resumo = requisitar("/frente-c/visao-geral")
             self.assertEqual(status, 200)
             self.assertEqual({r["id"]: r["estado"] for r in resumo["fontes"]},
                              {"pof": "disponivel", "freire": "disponivel", "kowalska": "disponivel",
-                              "fcq": "indisponivel"})
+                              "fcq": "indisponivel", "amazon": "disponivel"})
 
     def test_modo_publico_nao_consulta_fcq(self):
         app = criar_app("publico")

@@ -6,7 +6,8 @@ from typing import Literal
 
 from fastapi import HTTPException
 
-from app.catalogo import fcq, freire, kowalska, pof as catalogo_pof
+from app.amazon import repositorio as repositorio_amazon
+from app.catalogo import amazon, fcq, freire, kowalska, pof as catalogo_pof
 from app.catalogo.modelos import (
     Base, CategoriaAusencia, FiltrosCatalogo, RespostaCatalogo, ResumoCatalogo, Variavel,
 )
@@ -17,7 +18,7 @@ from app.services import evidencias, pof
 
 TABELAS = {Base.POF: catalogo_pof.TABELAS, Base.FREIRE: freire.TABELAS}
 FONTES = {Base.POF: pof.FONTE, Base.FREIRE: evidencias.FONTE, Base.KOWALSKA: repositorio.REFERENCIA,
-          Base.FCQ: repositorio_fcq.REFERENCIA}
+          Base.FCQ: repositorio_fcq.REFERENCIA, Base.AMAZON: repositorio_amazon.REFERENCIA}
 TIPOS = {"TEXT", "INTEGER", "REAL"}
 
 
@@ -117,9 +118,22 @@ def consultar_catalogo(modo: Modo, filtros: FiltrosCatalogo) -> RespostaCatalogo
         except HTTPException as erro:
             if erro.status_code != 503 or filtros.base == Base.FCQ:
                 raise
+    visoes_amazon = set()
+    if modo == "local" and filtros.base in (None, Base.AMAZON):
+        try:
+            with repositorio_amazon.conectar() as db:
+                grupos, tipos, visoes_amazon = amazon.tabelas(db)
+                variaveis.extend([
+                    campo for tabela, campos in selecionar_tabelas(grupos, filtros)
+                    for campo in agregar_tabela(db, Base.AMAZON, tabela, campos, tipos[tabela])
+                ])
+        except HTTPException as erro:
+            if erro.status_code != 503 or filtros.base == Base.AMAZON:
+                raise
     relacoes = {(v.base, v.tabela) for v in variaveis}
-    visoes = sum(base == Base.FCQ and nome.startswith("v_fcq_") for base, nome in relacoes)
-    distinguir = any(v.base == Base.FCQ for v in variaveis)
+    visoes = sum((base == Base.FCQ and nome.startswith("v_fcq_")) or
+                 (base == Base.AMAZON and nome in visoes_amazon) for base, nome in relacoes)
+    distinguir = any(v.base in (Base.FCQ, Base.AMAZON) for v in variaveis)
     return RespostaCatalogo(
         variaveis=variaveis,
         resumo=ResumoCatalogo(

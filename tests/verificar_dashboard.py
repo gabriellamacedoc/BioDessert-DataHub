@@ -8,16 +8,18 @@ import base64
 import json
 import os
 import socket
+import sqlite3
 import struct
 import subprocess
 import sys
 import tempfile
 import time
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, closing
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
+from amazon_sintetica import banco_sintetico
 from verificar_integracao_publica import verificar as verificar_api_publica
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -138,7 +140,7 @@ class Chrome:
             raise AssertionError(expression) from erro
 
 
-def servidor(stack, modo, pof_ausente=False, kowalska_ausente=False, fcq_ausente=False):
+def servidor(stack, modo, pof_ausente=False, kowalska_ausente=False, fcq_ausente=False, amazon_banco=None):
     porta = porta_livre()
     env = {**os.environ, "BIODESSERT_MODO": modo}
     if pof_ausente:
@@ -149,6 +151,8 @@ def servidor(stack, modo, pof_ausente=False, kowalska_ausente=False, fcq_ausente
         comando = ["-c", f"from pathlib import Path; from app.{fonte} import repositorio; "
                    f"repositorio.BANCO = Path('data/inexistente-dashboard-{fonte}.sqlite3'); "
                    f"import uvicorn; uvicorn.run('app.main:app', host='127.0.0.1', port={porta})"]
+    if amazon_banco is not None:
+        env["BIODESSERT_AMAZON_DB_PATH"] = str(amazon_banco)
     stack.enter_context(processo([sys.executable, "-B", *comando], env))
     base = f"http://127.0.0.1:{porta}"
     esperar(lambda: abrir_json(base + "/pof/metadados"))
@@ -234,12 +238,12 @@ def validar_local(chrome, base):
     assert chrome.js("document.querySelectorAll('#oportunidades-corpo .surface').length") == 8
     navegar(chrome, base, "dados", "local")
     chrome.js("document.querySelector('[data-tab=dicionario]').click()")
-    chrome.aguardar("document.querySelector('#catalogo-resultados')?.innerText.includes('529 campos')")
+    chrome.aguardar("document.querySelector('#catalogo-resultados')?.innerText.includes('860 campos')")
     inventario = chrome.js("document.querySelector('#inventario-fontes').innerText")
     for trecho in ("67 campos", "188 campos", "106 campos", "20.130 registros", "636 de classificação incerta", "84 registros"):
         assert trecho in inventario, inventario
     assert "168 campos" in inventario and "51 campos lógicos" in inventario
-    assert chrome.js("document.querySelector('#dados-corpo').innerText.includes('41 tabelas físicas e 10 visões analíticas')")
+    assert chrome.js("document.querySelector('#dados-corpo').innerText.includes('74 tabelas físicas e 23 visões analíticas')")
     chrome.js("""(() => { const seletor=document.querySelector('#catalogo-filtros [name=base]');
         seletor.value='fcq'; seletor.dispatchEvent(new Event('input',{bubbles:true})); })()""")
     chrome.aguardar("document.querySelector('#catalogo-resultados').innerText.includes('168 campos')")
@@ -280,7 +284,7 @@ def validar_kowalska(chrome, base, dispositivo):
     assert chrome.js("document.querySelector('[data-fonte=kowalska]').getAttribute('aria-pressed')") == "true"
     assert chrome.js("document.querySelector('#kow-referencia').innerText.includes('Amostra polonesa')")
     res = abrir_json(base + "/kowalska/resumo")
-    assert sum(len(metodos) for metodos in abrir_json(base + "/openapi.json")["paths"].values()) == 68
+    assert sum(len(metodos) for metodos in abrir_json(base + "/openapi.json", timeout=15)["paths"].values()) == 78
     amostras = {row["id"]: row["n"] for row in res["componentes"]}
     ref = chrome.js("document.querySelector('#kow-referencia').innerText")
     assert f'{amostras["questionario"]:,} consumidores'.replace(",", ".") in ref
@@ -337,7 +341,8 @@ def validar_fontes_inicio(chrome, base, local):
     assert chrome.js("document.querySelector('#fontes-inicio-titulo').textContent") == "Fontes de dados utilizadas"
     fontes = chrome.js("""Object.fromEntries([...document.querySelectorAll('.source-card')].map(card =>
         [card.dataset.source, {texto: card.innerText, link: card.querySelector('a').href}]))""")
-    assert set(fontes) == {"pof", "freire", "kowalska", "fcq"}
+    esperadas = {"pof", "freire", "kowalska", "fcq"}
+    assert set(fontes) == (esperadas | {"amazon"} if local else esperadas)
     assert fontes["fcq"]["link"] == "https://doi.org/10.17632/4g5t95nnxf.2"
     assert fontes["pof"]["link"].startswith("https://www.ibge.gov.br/")
     assert fontes["freire"]["link"] == "https://doi.org/10.1016/j.foodres.2025.117874"
@@ -356,7 +361,7 @@ def validar_fontes_inicio(chrome, base, local):
     chrome.aguardar("document.querySelector('#fcq-inventario-inicio')?.innerText.includes('168 campos documentados')")
     fontes["fcq"]["texto"] = chrome.js("document.querySelector('.source-card[data-source=fcq]').innerText")
     assert "525 participantes" in fontes["fcq"]["texto"]
-    for fonte in fontes:
+    for fonte in esperadas:
         campos = catalogo["resumo"]["por_base"][fonte]
         tabelas = {row["tabela"]: row["total"] for row in catalogo["variaveis"] if row["base"] == fonte}
         assert f"{campos} campos documentados" in fontes[fonte]["texto"]
@@ -436,6 +441,61 @@ def validar_fcq(chrome, base, dispositivo):
     chrome.aguardar("document.querySelector('#comportamento-corpo').innerText.includes('Fig. 6F')")
 
 
+def validar_amazon(chrome, base, dispositivo):
+    navegar(chrome, base, "amazon", "local")
+    chrome.aguardar("!!document.querySelector('#amazon-resultados .bar-chart')")
+    assert chrome.js("document.querySelector('#amazon-corpo h2').innerText") == "Panorama da curadoria"
+    assert chrome.js("document.querySelector('#amazon-corpo details:last-child summary').innerText") == "Processamento e revisão"
+    total = abrir_json(base + "/amazon/produtos?agrupar=categoria", timeout=15)["total"]
+    assert chrome.js("document.querySelectorAll('#amazon-resultados .bar-chart li').length") == total
+    def selecionar(campo, valor):
+        chrome.js(f"""(() => {{
+            const el = document.querySelector('#amazon-filtros').elements[{json.dumps(campo)}];
+            el.value = {json.dumps(valor)};
+            if (el.value !== {json.dumps(valor)}) throw Error('Opção ausente');
+            el.dispatchEvent(new Event('change', {{bubbles: true}}));
+        }})()""")
+        chrome.aguardar("!document.querySelector('#amazon-resultados[aria-busy=true]')")
+        assert not chrome.js("!!document.querySelector('#amazon-resultados .error')")
+        assert chrome.js("document.documentElement.scrollWidth <= innerWidth + 1")
+    selecionar("estado", "direto")
+    selecionar("categoria", "iogurte")
+    assert chrome.js("document.querySelector('#amazon-resultados tbody').innerText.includes('Iogurte')")
+    selecionar("area", "Características funcionais")
+    selecionar("consulta", "Alegações comerciais")
+    selecionar("area", "Avaliações dos consumidores")
+    selecionar("categoria", "")
+    selecionar("coorte", "nova_sem_rotulo_iogurte")
+    assert chrome.js("document.querySelector('#amazon-resultados .muted').innerText.includes('Novas sem rótulo de iogurte')")
+    assert chrome.js("document.querySelector('#amazon-resultados thead').innerText.includes('Duplicadas exatas')")
+    selecionar("area", "Percepções sensoriais")
+    selecionar("categoria", "pudim")
+    selecionar("polaridade", "positiva")
+    assert chrome.js("document.querySelector('#amazon-resultados tbody').innerText.includes('Positiva')")
+    capturar(chrome, f"amazon-sensorial-{dispositivo}")
+    selecionar("area", "Comportamento e experiências de consumo")
+    selecionar("consulta", "Reclamações e problemas")
+    assert chrome.js("!!document.querySelector('#amazon-resultados .bar-chart')")
+    selecionar("area", "Qualidade dos dados e metodologia")
+    assert chrome.js("document.querySelector('#amazon-resultados').innerText.includes('USD')")
+    selecionar("consulta", "Métricas de validação")
+    assert chrome.js("!!document.querySelector('#amazon-resultados table')")
+
+
+def validar_amazon_sintetica(chrome, base):
+    navegar(chrome, base, "amazon", "local")
+    chrome.aguardar("!!document.querySelector('#amazon-resultados .bar-chart')")
+    assert chrome.js("document.querySelectorAll('#amazon-resultados tbody tr').length") == 12
+    assert chrome.js("document.querySelectorAll('#amazon-resultados .bar-chart li').length") == 117
+    chrome.js("""document.querySelector('#amazon-resultados [data-amazon-offset="12"]').click()""")
+    chrome.aguardar("document.querySelector('#amazon-resultados .pager')?.innerText.includes('13–24')")
+    assert chrome.js("document.querySelectorAll('#amazon-resultados .bar-chart li').length") == 117
+    chrome.js("""const f = document.querySelector('#amazon-filtros').elements;
+        f.consulta.value='Marcas'; f.consulta.dispatchEvent(new Event('change', {bubbles:true}));""")
+    chrome.aguardar("document.querySelector('#amazon-resultados tbody')?.innerText.includes('Marca fictícia')")
+    assert not chrome.js("document.querySelector('#amazon-resultados tbody').innerText.includes('\"Marca fictícia\"')")
+
+
 def main():
     if CAPTURAS:
         Path(CAPTURAS).mkdir(parents=True, exist_ok=True)
@@ -443,6 +503,15 @@ def main():
     with ExitStack() as stack:
         publico = servidor(stack, "publico")
         verificar_api_publica(publico)
+        pasta_sintetica = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="amazon-sintetica-")))
+        banco = pasta_sintetica / "teste.sqlite"
+        banco_sintetico(banco)
+        # Exercita o gráfico completo com mais de uma página da API, sem valores do piloto.
+        with closing(sqlite3.connect(banco)) as db:
+            db.executemany("INSERT INTO tipo_produto VALUES ('ZZ00000001',?,?)",
+                           [(f"categoria fictícia {i}", i + 2) for i in range(114)])
+            db.commit()
+        amazon_sintetica = servidor(stack, "local", amazon_banco=banco)
         falha = servidor(stack, "local", pof_ausente=True)
         sem_kowalska = servidor(stack, "local", kowalska_ausente=True)
         sem_fcq = servidor(stack, "local", fcq_ausente=True)
@@ -467,6 +536,7 @@ def main():
                 capturar(chrome, f"{i:02d}-{pagina}-{tipo}")
             validar_kowalska(chrome, local, tipo)
             validar_fcq(chrome, local, tipo)
+            validar_amazon(chrome, local, tipo)
             for pagina in (p for p in PAGINAS if p != "oportunidades"):
                 navegar(chrome, publico, pagina, "público")
                 if pagina == "inicio":
@@ -476,12 +546,18 @@ def main():
             chrome.js("document.querySelector('[data-tab=dicionario]').click()")
             chrome.aguardar("document.querySelector('#catalogo-resultados')?.innerText.includes('188 campos')")
             assert chrome.js("document.querySelector('#catalogo-filtros [name=base] option[value=pof]') === null")
+            chrome.js("location.hash='amazon'")
+            chrome.aguardar("!document.querySelector('#inicio').hidden")
+            assert chrome.js("document.querySelector('#amazon') === null && !document.querySelector('[data-source=amazon]')")
             chrome.js("location.hash='preferencias-kowalska'")
             chrome.aguardar("!document.querySelector('#preferencias').hidden && !!document.querySelector('#preferencias-corpo .bar-chart')")
             assert chrome.js("document.querySelector('#preferencias-fontes').hidden && !document.querySelector('#kow-filtros')")
             chrome.js("location.hash='comportamento-fcq'")
             chrome.aguardar("!document.querySelector('#inicio').hidden && !!document.querySelector('#visao .card')")
             assert chrome.js("document.querySelector('#comportamento-fontes').hidden && !document.querySelector('#fcq-filtros')")
+        chrome.chamar("Emulation.setDeviceMetricsOverride", width=320, height=900, deviceScaleFactor=1, mobile=True)
+        validar_amazon(chrome, local, "celular-estreito")
+        validar_amazon_sintetica(chrome, amazon_sintetica)
         chrome.chamar("Emulation.setDeviceMetricsOverride", width=1440, height=1000, deviceScaleFactor=1, mobile=False)
         validar_local(chrome, local)
         erros = [e for e in chrome.eventos if e.get("method") == "Runtime.exceptionThrown"
@@ -507,7 +583,7 @@ def main():
         chrome.aguardar("!!document.querySelector('#preferencias-corpo .bar-chart')")
         navegar(chrome, sem_kowalska, "dados", "local")
         chrome.js("document.querySelector('[data-tab=dicionario]').click()")
-        chrome.aguardar("document.querySelector('#catalogo-resultados')?.innerText.includes('423 campos')")
+        chrome.aguardar("document.querySelector('#catalogo-resultados')?.innerText.includes('754 campos')")
         navegar(chrome, sem_fcq, "inicio", "local")
         chrome.aguardar("document.querySelector('#fcq-inventario-inicio').innerText.includes('indisponível')")
         assert chrome.js("document.querySelector('#visao').innerText.includes('Morango')")
@@ -516,7 +592,7 @@ def main():
         chrome.aguardar("!!document.querySelector('#fcq-painel [role=alert]')")
         chrome.js("document.querySelector('[data-comportamento-fonte=freire]').click()")
         chrome.aguardar("document.querySelector('#comportamento-corpo').innerText.includes('Fig. 6F')")
-    print("Chrome: navegação, quatro fontes, rankings, filtros, catálogos, acesso público e falhas verificados em 1440 e 390 px.")
+    print("Chrome: navegação, cinco fontes, rankings, filtros, catálogos, acesso público e falhas verificados em 1440, 390 e 320 px.")
 
 
 if __name__ == "__main__":

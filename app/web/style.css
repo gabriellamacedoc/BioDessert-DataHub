@@ -106,3 +106,12 @@ footer{width:min(100%,1250px);margin:30px auto 0;padding:14px 0;border-top:1px s
 .disclosure>summary{color:var(--green)}
 .disclosure>summary:hover{text-decoration:underline;text-underline-offset:.2em}
 [data-prioridade][aria-pressed=true]{background:var(--green);border-color:var(--green);color:var(--white)}
+
+#amazon-filtros{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+#amazon-resultados .bar-chart strong{white-space:nowrap}
+@media(max-width:620px){
+  #amazon-corpo > :first-child{order:1}
+  #amazon-corpo > :last-child{order:2}
+  #amazon-resultados .bar-chart li{grid-template-columns:minmax(0,1fr) auto}
+  #amazon-resultados .bar-track{grid-row:2;grid-column:1/-1}
+}
