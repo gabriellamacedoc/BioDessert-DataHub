@@ -1,6 +1,6 @@
 # BioDessert-DataHub
 
-Projeto de estágio da Frente C — Aquisição e Mercado. A plataforma reúne quatro fontes, com medidas e amostras próprias. **Aquisição e mercado** apresenta despesas e aquisições domiciliares da POF/IBGE. **Preferências** reúne as evidências de Freire e Kowalska sobre iogurte. **Comportamento e percepções** também apresenta o FCQ Brazil em modo local, com motivações gerais de escolha alimentar.
+Projeto de estágio da Frente C — Aquisição e Mercado. A plataforma reúne cinco fontes no modo local, com medidas e amostras próprias. **Aquisição e mercado** apresenta despesas e aquisições domiciliares da POF/IBGE. **Preferências** reúne as evidências de Freire e Kowalska sobre iogurte. **Comportamento e percepções** também apresenta o FCQ Brazil em modo local, com motivações gerais de escolha alimentar. A seção **Amazon Reviews 2023** apresenta produtos, avaliações agregadas e percepções sensoriais no modo local.
 
 A [homologação 3.1.0](docs/homologacao-3.1.0.md) registra o estado da entrega. Para integrar outra frente, consulte o [guia da API](docs/guia-api-frente-c.md).
 
@@ -117,7 +117,7 @@ Com a prévia local ativa, execute `BIODESSERT_SITE_URL=http://127.0.0.1:8007 .v
 
 ## API 3.1.0
 
-O OpenAPI expõe **68 operações no modo local** e **5 no modo público**. Com as quatro fontes preparadas, o catálogo local documenta **529 campos em 41 tabelas físicas e 10 visões analíticas**.
+O OpenAPI expõe **78 operações no modo local** e **5 no modo público**. Com as cinco fontes preparadas, o catálogo local documenta **860 campos em 74 tabelas físicas e 23 visões**. A fonte Amazon exige o SQLite local homologado. [API e metodologia da Amazon](docs/amazon-api.md).
 
 | Fonte | Tabelas físicas | Visões | Campos | Dados usados |
 | --- | ---: | ---: | ---: | --- |
@@ -196,7 +196,7 @@ O IBGE identifica os downloads do FTP como públicos e descreve os microdados do
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-A suíte de homologação usa as quatro bases locais. Com o pacote restrito de Kowalska e suas exportações conferidas em `data/kowalska/`, execute também `.venv/bin/python -m unittest discover -s data/kowalska -p 'test_*.py'`. Para o pacote FCQ, execute também `FCQ_ORIGINAIS=caminho/para/os/originais .venv/bin/python -m unittest discover -s data/fcq -p 'test_*.py'`. Confira o [relatório de homologação](docs/homologacao-3.1.0.md).
+A suíte de homologação usa as cinco bases locais. Com o pacote restrito de Kowalska e suas exportações conferidas em `data/kowalska/`, execute também `.venv/bin/python -m unittest discover -s data/kowalska -p 'test_*.py'`. Para o pacote FCQ, execute também `FCQ_ORIGINAIS=caminho/para/os/originais .venv/bin/python -m unittest discover -s data/fcq -p 'test_*.py'`. Confira o [relatório de homologação](docs/homologacao-3.1.0.md).
 
 ## Autoria
 

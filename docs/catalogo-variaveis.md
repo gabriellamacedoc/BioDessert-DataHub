@@ -1,6 +1,6 @@
 # Catálogo de variáveis da Frente C
 
-O BioDessert-DataHub 3.1.0 documenta **529 campos em 41 tabelas físicas e 10 visões**, com 67 campos da POF/IBGE, 188 de Freire et al., 106 de Kowalska et al. e 168 do FCQ Brazil. O catálogo acrescenta metadados e estatísticas de coluna. Os nomes técnicos e valores dos bancos de origem são preservados.
+O BioDessert-DataHub 3.1.0 documenta **860 campos em 74 tabelas físicas e 23 visões**, com 67 campos da POF/IBGE, 188 de Freire et al., 106 de Kowalska et al., 168 do FCQ Brazil e 331 da Amazon Reviews 2023. O catálogo acrescenta metadados e estatísticas de coluna. Os nomes técnicos e valores dos bancos de origem são preservados.
 
 ## Fontes e escopo
 
@@ -8,12 +8,11 @@ O BioDessert-DataHub 3.1.0 documenta **529 campos em 41 tabelas físicas e 10 vi
 |---|---|---|---|
 | POF | POF 2024–2025, Primeiros Resultados, cópia local identificada no manifesto como revisão de 30/11/2026 | Linha de aquisição ou despesa, domicílio, unidade de consumo (UC), morador, produto ou forma | Local |
 | Freire | *Food Research International* 223(1), 117874, 2026 | Ficha do estudo, resultado agregado, classe textual, síntese ou limitação | Local e público agregado |
-
 | Kowalska | *Acta Poloniae Pharmaceutica – Drug Research* 81(5), 793–811, volume de 2024 | Resultado agregado, teste, base, procedência ou anotação de auditoria | Local |
-
 | FCQ Brazil | Mendeley Data v2, DOI `10.17632/4g5t95nnxf.2` | Perfil bruto, resposta por item, escores depositados, indicadores derivados e auditoria | Local |
+| Amazon Reviews 2023 | Grocery and Gourmet Food, piloto homologado da etapa 6 | Família, variante, avaliação, classificação, evidência ou agregado | Local |
 
-O catálogo acompanha as colunas materializadas nos quatro SQLite. Os 168 campos do FCQ incluem 90 campos de tabelas e 78 de visões. Seus 51 campos lógicos são descritos em `/fcq/dicionario`. Os 106 campos técnicos, metodológicos ou de medida são distintos das 24 variáveis analíticas descritas em `/kowalska/dicionario`. [Artigo de Kowalska](https://doi.org/10.32383/appdr/196513) O pacote bruto da POF também contém campos e arquivos fora da aplicação, entre eles os pesos de replicação. Os 84 registros de Freire incluem uma ficha do estudo e 83 linhas agregadas ou documentais. [Manifesto POF](../recursos/pof/originais.json) · [Metodologia POF](metodologia-pof.md) · [Artigo de Freire](https://doi.org/10.1016/j.foodres.2025.117874)
+O catálogo acompanha as colunas dos cinco SQLite. A Amazon inclui 33 tabelas e 13 visões. Os 168 campos do FCQ incluem 90 campos de tabelas e 78 de visões. Seus 51 campos lógicos são descritos em `/fcq/dicionario`. Os 106 campos técnicos, metodológicos ou de medida são distintos das 24 variáveis analíticas descritas em `/kowalska/dicionario`. [Artigo de Kowalska](https://doi.org/10.32383/appdr/196513) O pacote bruto da POF também contém campos e arquivos fora da aplicação, entre eles os pesos de replicação. Os 84 registros de Freire incluem uma ficha do estudo e 83 linhas agregadas ou documentais. [Manifesto POF](../recursos/pof/originais.json) · [Metodologia POF](metodologia-pof.md) · [Artigo de Freire](https://doi.org/10.1016/j.foodres.2025.117874) · [API e metodologia da Amazon](amazon-api.md)
 
 ## Consultar e exportar
 
@@ -21,7 +20,7 @@ A rota [`GET /dicionario`](/dicionario) retorna `resumo` e `variaveis`. O Swagge
 
 | Filtro | Valores ou formato |
 |---|---|
-| `base` | `pof`, `freire`, `kowalska`, `fcq` |
+| `base` | `pof`, `freire`, `kowalska`, `fcq`, `amazon` no modo local |
 | `tabela` | Nome técnico exato, como `aquisicoes` ou `preferencias_sabores` |
 | `dimensao` | Código da dimensão temática, conforme a tabela abaixo |
 | `prioridade` | `analitico_prioritario`, `complementar`, `metodologico`, `tecnico` |
@@ -34,7 +33,7 @@ GET /dicionario?base=freire&tabela=preferencias_sabores&dimensao=preferencias_se
 
 O resumo conta campos e tabelas distintos na seleção autorizada e distribui os campos por base, dimensão e prioridade. Grupos sem resultados ficam fora das distribuições. Um filtro válido sem ocorrências retorna HTTP 200 e uma seleção vazia. Filtros inválidos, repetidos ou desconhecidos retornam 422. Uma base necessária à consulta que esteja indisponível ou incompatível retorna 503. Uma seleção de base única só consulta a base selecionada.
 
-No modo público, o endpoint consulta apenas o SQLite agregado de Freire. Uma seleção da POF, de Kowalska ou do FCQ nesse modo retorna vazio. Se Kowalska ou FCQ estiver indisponível no modo local, a consulta sem filtro mantém as outras fontes disponíveis. O campo legado `tabelas` conta relações. Com o FCQ na seleção, `tabelas_fisicas` e `visoes` informam os tipos separadamente. As estatísticas internas da POF e o CSV completo ficam na área local. As rotas preexistentes mantêm seus contratos.
+No modo público, o endpoint consulta apenas o SQLite agregado de Freire. Uma seleção da POF, de Kowalska, do FCQ ou da Amazon nesse modo retorna vazio. Se Kowalska, FCQ ou Amazon estiver indisponível no modo local, a consulta sem filtro mantém as outras fontes disponíveis. O campo legado `tabelas` conta relações. Com FCQ ou Amazon na seleção, `tabelas_fisicas` e `visoes` informam os tipos separadamente. As estatísticas internas da POF e o CSV completo ficam na área local. As rotas preexistentes mantêm seus contratos.
 
 Para recalcular as contagens e exportar o CSV completo a partir da raiz do projeto:
 
@@ -73,8 +72,8 @@ As estatísticas POF das fichas estão disponíveis na API local e no CSV comple
 |---|---:|---|
 | `analitico_prioritario` | 47 | Comparar categorias, aquisição e contexto. Selecionar hipóteses de sabores, ingredientes, motivações e barreiras. |
 | `complementar` | 30 | Contextualizar perfil, hábito, percepção, evidência qualitativa e classificações de apoio. |
-| `metodologico` | 333 | Documentar instrumentos, pesos, fontes, conflitos, cobertura e medidas indisponíveis. |
-| `tecnico` | 119 | Relacionar e rastrear registros. Estes campos ficam separados da leitura de mercado pelo filtro de prioridade. |
+| `metodologico` | 621 | Documentar instrumentos, pesos, fontes, conflitos, cobertura e medidas indisponíveis. |
+| `tecnico` | 162 | Relacionar e rastrear registros. Estes campos ficam separados da leitura de mercado pelo filtro de prioridade. |
 
 | Dimensão | Código | Campos |
 |---|---|---:|
@@ -91,8 +90,8 @@ As estatísticas POF das fichas estão disponíveis na API local e no CSV comple
 | Barreiras | `barreiras` | 3 |
 | Percepções | `percepcoes` | 28 |
 | Evidências qualitativas | `evidencias_qualitativas` | 3 |
-| Metodologia e qualidade | `metodologia_e_qualidade` | 333 |
-| Campos técnicos | `campos_tecnicos` | 119 |
+| Metodologia e qualidade | `metodologia_e_qualidade` | 621 |
+| Campos técnicos | `campos_tecnicos` | 162 |
 
 ## Interpretação científica
 
@@ -115,6 +114,7 @@ A classificação incerta da POF mantém separadas as sobremesas cuja base láct
 | Freire et al. | 188 | 13 | 21 | 135 | 19 |
 | Kowalska et al. | 106 | 19 | 0 | 46 | 41 |
 | FCQ Brazil | 168 | 0 | 0 | 134 | 34 |
+| Amazon Reviews 2023 | 331 | 0 | 0 | 288 | 43 |
 
 Em **Dados e metodologia → Dicionário**, os cartões mostram os campos por fonte. Os filtros de prioridade aplicam a classificação existente. Os campos metodológicos sustentam a leitura de denominadores, aproximações e condições de coleta. Os campos técnicos preservam o vínculo e a rastreabilidade.
 
